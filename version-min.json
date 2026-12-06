@@ -1,0 +1,21 @@
+{
+  "min": "0.04.00",
+  "empreintes": {
+    "0.04.00": "f4ff976558b10179e9bad30f00ecafe08e8f3f0d215c81ff279372c7f96ca188",
+    "0.05.00": "0e2ab37f10df6e319929ba796e1ca2399dc9dccc6d3490b503042c000c5101b1",
+    "0.05.01": "86e617e44d2d15bafe7eaf411968dbd937a71d17f5c54a54ac26b850daa2f631",
+    "0.06.03": "1a223dbad4e2ef7c1152f5b48ce9bc4ddfd85404a5ef33dc698cdd6400e66403",
+    "0.06.04": "411a9f4aea50d0da1ef7fb9ae6ac230bbc61fc7c38f97812384c5d0680597afa",
+    "0.07.05": "51b4d2cbf7bfb4ed4edd04fb1d2c0c8ee5b8df613d66d399c3c3ba99ff0426f5",
+    "0.07.06": "fd7085701fa94e254a908cdb0e769e26da15d89337d9f406255d55b8303ded35",
+    "0.08.00": "a8c0f79c661d71c288a53a90aa210204715c5d3c0c9ee73be9ebe33e571a25f2",
+    "0.08.01": "d119e0ae2d30c50ba4f715546782388622c3281cb860d3a6f892402f287bc040",
+    "0.09.02": "dc3acdd672bb1ed3e0d4e20a4662e39f2e570cc186607b50e06491968b2ced53",
+    "0.10.00": "1a519d5b95370615829fae77cead24027aaba3178ec0956810e3816d6918e26a",
+    "0.10.01": "f57c661002f15e42a46eb91594bcebf0fcf79f5654ffb9be1e843afb7e15c360",
+    "0.11.02": "6ce82c5bc4a492a8992d040c8da0a746238b0085f7dfd6b1575358ef8cfbc1f8",
+    "0.12.02": "fc73351ea77faab1bae2d5bf8587773deb54b831b3b2855c3f92d75c98d92f14",
+    "0.12.04": "64f4dc890fdc5a2a5ef6c477486bf0f98571e26185c23d2c097837843d4d40c4"
+  },
+  "_lisezmoi": "Version minimale autorisée et empreinte SHA-256 du code de chaque version publiée (texte de l’enveloppe _wmeIntegre, fins de ligne LF). Une version plus ancienne, une copie modifiée ou une version absente ne démarre pas."
+}
