@@ -1,12 +1,12 @@
 // ==UserScript==
-// @name         WME Magic Wand
-// @name:fr      WME Magic Wand
-// @name:de      WME Magic Wand
-// @name:es      WME Magic Wand
-// @name:it      WME Magic Wand
-// @name:pt-BR   WME Magic Wand
-// @name:pt      WME Magic Wand
-// @name:he      WME Magic Wand
+// @name         WME MagicWand
+// @name:fr      WME MagicWand
+// @name:de      WME MagicWand
+// @name:es      WME MagicWand
+// @name:it      WME MagicWand
+// @name:pt-BR   WME MagicWand
+// @name:pt      WME MagicWand
+// @name:he      WME MagicWand
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScyNCcgaGVpZ2h0PScyNCcgdmlld0JveD0nMCAwIDI0IDI0Jz48cGF0aCBkPSdNMy41IDIwLjUgTDE0IDEwJyBzdHJva2U9JyM2MDdkOGInIHN0cm9rZS13aWR0aD0nMi44JyBzdHJva2UtbGluZWNhcD0ncm91bmQnLz48cGF0aCBkPSdNMTcgMi4yIEwxOC4yIDUuMyBMMjEuMyA2LjUgTDE4LjIgNy43IEwxNyAxMC44IEwxNS44IDcuNyBMMTIuNyA2LjUgTDE1LjggNS4zIFonIGZpbGw9JyNmYjhjMDAnLz48cGF0aCBkPSdNNy41IDMgTDguMSA0LjYgTDkuNyA1LjIgTDguMSA1LjggTDcuNSA3LjQgTDYuOSA1LjggTDUuMyA1LjIgTDYuOSA0LjYgWicgZmlsbD0nI2ZiOGMwMCcvPjxwYXRoIGQ9J00yMCAxNC4yIEwyMC41IDE1LjUgTDIxLjggMTYgTDIwLjUgMTYuNSBMMjAgMTcuOCBMMTkuNSAxNi41IEwxOC4yIDE2IEwxOS41IDE1LjUgWicgZmlsbD0nIzYwN2Q4YicvPjwvc3ZnPg==
 // @namespace    http://en.advisor.travel/wme-magic-wand
 // @version      3.0.0
@@ -19,7 +19,7 @@
 // @description:pt Clique dentro de um lago, uma floresta ou um campo na imagem de satélite: a varinha traça o contorno e propõe-o como local de tipo área. Também esquadria, simplifica, roda, redimensiona e clona locais. Reescrita para o SDK do WME MagicWand de WASD42.
 // @description:he לחצו בתוך אגם, יער או שדה בתצלום הלוויין: השרביט משרטט את קו המתאר ומציע אותו כמקום מסוג שטח. הוא גם מיישר זוויות, מפשט, מסובב, משנה גודל ומשכפל מקומות. כתיבה מחדש עבור ה-SDK של WME MagicWand מאת WASD42.
 // @author       DrSlump34
-// @copyright    2014-2018 Vadim Istratov (WASD42); 2026 DrSlump34
+// @copyright    2014-2026 WME MagicWand contributors
 // @license      MIT
 // @homepageURL  https://github.com/WASD42/WME-MagicWand
 // @supportURL   https://www.waze.com/discuss/t/script-wme-magic-wand/415877
@@ -55,7 +55,7 @@
  *
  *  What is new here: the WME SDK instead of W/OpenLayers (W is retired on 24/11/2026), an outline
  *  traced exactly from the filled pixels instead of a concave hull, a live preview, and rotating
- *  and resizing by dragging on the map. See LICENSE for both copyright notices.
+ *  and resizing by dragging on the map. See LICENSE.
  */
 
 /*  La baguette lit l'imagerie satellite que WME affiche déjà : elle relit les mêmes tuiles (le
@@ -77,8 +77,12 @@
     // 0,4 s injectée dans la page. Liés ici une fois, ces globaux deviennent des variables locales.
     const Math = globalThis.Math, Number = globalThis.Number, Date = globalThis.Date;
 
+    // SCRIPT_ID est l'identifiant (SDK, onglet, bouton rangé par DSX-Dock) : il ne change pas.
+    // SCRIPT_NAME n'est qu'affiché ; il reprend le @name d'origine (Tampermonkey reconnaît un script à
+    // son @name + @namespace : les installations existantes reçoivent la mise à jour). Les réglages
+    // (localStorage « wmw.* ») ne dépendent ni de l'un ni de l'autre.
     const SCRIPT_ID = 'wme-magic-wand';
-    const SCRIPT_NAME = 'WME Magic Wand';
+    const SCRIPT_NAME = 'WME MagicWand';
     const VERSION = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || 'dev';
     const BAR_ID = 'wmw-bar';
     const CARTE_ID = 'wmw-carte';
@@ -107,6 +111,10 @@
     // 31/10/2026 sur l'imagerie de Villepinte (7 points : bois, gravier, champ, pelouse, toits, route) :
     // tolérance par canal ÷ tolérance CIE94 de même surface = 2,58 en médiane (quartiles 2,2 et 2,77).
     const ECHELLE_CIE94 = 2.5;
+    // Retirer : quand la zone coupe le lieu, seul le plus grand morceau est gardé. Au-delà de cette aire
+    // jetée (les autres morceaux, en tout), l'éditeur confirme avant (demande de WASD42 : sur un lac ou
+    // une forêt, ce qui part peut compter). 250 m² : une grande maison ; les miettes de bord passent.
+    const SEUIL_CONFIRMER_RETRAIT_M2 = 250;
     const DECALAGE_CLONE = 50;    // mètres Mercator : décalage d'une copie de lieu point, comme l'original (geometry.move(50, 50))
     const MARGE_CLONE = 10;       // mètres Mercator entre un lieu de type zone et sa copie posée à côté
     const RAYON_POINT_CLONE = 10; // mètres Mercator : une copie de lieu point n'est pas posée sur un autre point
@@ -316,6 +324,9 @@
             cutApart: 'The traced area does not overlap this place: nothing was changed.',
             cutInside: 'The traced area is entirely inside the place: a place cannot have a hole, nothing was changed.',
             cutEmpty: 'Nothing would be left of the place: nothing was changed.',
+            cutConfT: 'Delete the other pieces?',
+            cutConfB: (n, a) => '<p>Removing this area cuts the place into several pieces. Only the largest one is kept: ' + (n > 1 ? n + ' other pieces' : 'one other piece') + ' (' + a + ' in all) would be deleted from the place.</p><p>Undo in WME (Ctrl+Z) brings them back as long as nothing is saved.</p>',
+            cutConfOk: 'Remove anyway',
             btnUndoAdd: 'Undo the last addition',
             kBack: 'Backspace',
             lblOnSel: 'On the selection',
@@ -327,23 +338,30 @@
             batchRefused: n => n + ' refused by WME',
             batchQuota: (n, h) => n + ' not processed: hourly limit reached, resumes at ' + h,
             quotaFull: h => 'Hourly limit of scripted edits reached: resumes at ' + h + '.',
-            hReplB: '<p>If one area place is selected when you click, the window also offers <b>Replace the outline</b> of that place with the traced one. It is a secondary button: <kbd>Enter</kbd> still creates a new place.</p><p><kbd>Alt</kbd> + click while the window is open <b>adds</b> an area to the outline (what the tolerance left out, or what was off-screen); the tolerance then adjusts the last click. <b>Undo the last addition</b> (or <kbd>Backspace</kbd>) takes back the last <kbd>Alt</kbd> + click, one at a time. If an area place was selected before the click, <b>Extend</b> merges the traced area into that place’s outline, if they touch or overlap. The merged outline is retraced at the wand’s precision. <b>Remove this area</b> does the opposite: the place loses what it shares with the traced area. For instance, draw the sea roughly over the land, then click the land: the shore follows the imagery, the other sides stay straight. Nothing is changed if the area lies entirely inside the place (a place cannot have a hole).</p>',
+            hReplB: '<p>If one area place is selected when you click, the window also offers <b>Replace the outline</b> of that place with the traced one. It is a secondary button: <kbd>Enter</kbd> still creates a new place.</p><p><kbd>Alt</kbd> + click while the window is open <b>adds</b> an area to the outline (what the tolerance left out, or what was off-screen); the tolerance then adjusts the last click. <b>Undo the last addition</b> (or <kbd>Backspace</kbd>) takes back the last <kbd>Alt</kbd> + click, one at a time. If an area place was selected before the click, <b>Extend</b> merges the traced area into that place’s outline, if they touch or overlap. The merged outline is retraced at the wand’s precision. <b>Remove this area</b> does the opposite: the place loses what it shares with the traced area. For instance, draw the sea roughly over the land, then click the land: the shore follows the imagery, the other sides stay straight. Nothing is changed if the area lies entirely inside the place (a place cannot have a hole).</p><p><b>To remove an area from a place</b>: select the area place, switch on the wand, then click inside the area to take out; the window then offers <b>Remove this area</b>. If the place would be cut into pieces, only the largest is kept, and the script asks before deleting pieces of a noticeable size.</p>',
             hAvoidT: 'Stay out of neighbouring places',
             hAvoidB: '<p>With <b>Stay out of places of the same category</b> (on by default), the traced area stops at the area places of the chosen category: it no longer lies over a forest or a lake that is already mapped. If a place cuts the area in two, only the part you clicked is kept. A click inside such a place traces nothing.</p><p>The <b>overlap allowed</b> (0 to 300 m, 50 by default) lets the area run a little into the neighbour, for a clean shared border, but never more than half its depth: a small place is never covered whole. A place entirely surrounded by the area (a clearing in the middle of a forest) cannot be avoided, since a Waze place cannot have a hole: the window says so.</p><p>With <kbd>Alt</kbd> + click, the same rule applies to every area added; a click inside the area already traced adds nothing. The place selected before the click is not avoided (Replace, Extend).</p>',
             hLotB: '<p>With several places selected, Clone, Square and Simplify apply to each of them (the “On the selection” buttons above, or the shortcuts), with a summary at the end. Each place changed counts towards the hourly limit (section below). Rotate and Resize work on one place at a time. These tools work on places only.</p>',
             quotaLeft: (r, m) => 'Scripted edits this hour: ' + r + ' left of ' + m,
             quotaShort: (r, m) => r + '/' + m,
             quotaTip: 'Sliding hour, every tool of the script included. One edit = one place changed between two saves; reserved when written, counted when saved.',
-            quotaBlocked: 'The edit counter was altered: scripted edits are blocked for an hour.',
+            quotaBlocked: 'This version has been withdrawn: scripted edits are blocked until the script is updated.',
+            vmRetiree: (n, v, m) => n + ' v' + v + ' has been withdrawn: a fixed version is published (v' + m + ' or later). The script has stopped until it is updated (Tampermonkey ▸ Check for updates).',
+            vmModifiee: (n, v) => n + ' v' + v + ' does not match the published code (modified or damaged copy). It runs anyway, but nobody has reviewed this copy: reinstall it from its official page unless you changed it yourself.',
+            vmInconnue: (n, v) => n + ' v' + v + ' is not a published version. It runs anyway, but nobody has reviewed it: install the official version unless you are testing it.',
+            vmMaj: 'Update',
+            vmPage: 'Official page',
+            vmMasquer: 'Hide until the next reload',
+            vmFermer: 'Close',
             cloneNoRoom: 'No free spot beside this place: nothing was cloned (the copy would have covered a place).',
             cloneUnknown: 'The places could not be read: nothing was cloned (no duplicate check possible).',
             batchNoRoom: n => n + ' not cloned: no free spot beside the original',
             hQuotaT: 'Hourly limit',
             hQuotaB: (e, m) => '<p>At most <b>' + m + ' scripted edits per sliding hour</b> and per editor (French scripts doctrine), whatever the tool: place created by the wand, outline replaced, Clone, Square, Simplify, Rotate, Resize, on one place or on a batch. What is left is shown in this tab, in the wand window and in the tool bar. No setting raises it.</p><p>One edit = one place changed between two saves, as WME saves it: several steps on the same place (arrow keys of Rotate, a clone and its categories) count once. An edit is reserved when the script writes it and counted when you save; leaving the page without saving gives the reservations back; an edit undone with Ctrl+Z stays reserved until its hour is over.</p>',
             hSrcT: 'Sources and data',
-            hSrcB: '<p><b>Imagery</b>: the wand reads the satellite imagery displayed by WME (provided by Google through WME), including the extra imagery layers you have turned on in WME (Pléiades, WorldView…), stacked as on screen; their tiles come from earthengine.googleapis.com. Inside the editor, on your click, it re-reads the tiles WME has just shown — same address, without cookies — around the click only, and only for the calculation: nothing is kept once the wand is stopped, and nothing reaches the map but the outline you accept.</p><p><b>Version check</b>: at start-up the script reads <code>version-min.json</code> from its GitHub repository (raw.githubusercontent.com) — a withdrawn or altered version does not start; once a day it reads the version published on GreasyFork (update.greasyfork.org). These requests carry nothing but the request itself. For an unpublished version, your user name (read in WME, or from Waze Discuss on the same site) is compared on your computer only.</p><p>Nothing else leaves the browser. Credits: WASD42, the mapomatic fork and iD (next section).</p>',
+            hSrcB: '<p><b>Imagery</b>: the wand reads the satellite imagery displayed by WME (provided by Google through WME), including the extra imagery layers you have turned on in WME (Pléiades, WorldView…), stacked as on screen; their tiles come from earthengine.googleapis.com. Inside the editor, on your click, it re-reads the tiles WME has just shown — same address, without cookies — around the click only, and only for the calculation: nothing is kept once the wand is stopped, and nothing reaches the map but the outline you accept.</p><p><b>Version check</b>: at start-up the script reads <code>version-min.json</code> from its GitHub repository (raw.githubusercontent.com) — a withdrawn version stops, an unpublished or modified one runs under a red warning banner; once a day it reads the version published on GreasyFork (update.greasyfork.org). These requests carry nothing but the request itself. To spare testers that banner, your WME user name is compared with their list on your computer only.</p><p>Nothing else leaves the browser. Credits: WASD42, the mapomatic fork and iD (next section).</p>',
             remTitle: 'You remain responsible for your edits',
-            remBody: '<p>WME Magic Wand <b>proposes</b>: it never saves anything by itself.</p><p>Each outline, clone or shape change reaches WME as a pending edit. Check it on the map, then save it or undo it in WME.</p><p>What you save is your edit, just as if you had made it by hand.</p>',
+            remBody: '<p>WME MagicWand <b>proposes</b>: it never saves anything by itself.</p><p>Each outline, clone or shape change reaches WME as a pending edit. Check it on the map, then save it or undo it in WME.</p><p>What you save is your edit, just as if you had made it by hand.</p>',
             remNote: 'This reminder is shown once per browser; you can see it again from the script tab.',
             remOk: 'I understand',
             remLink: 'See the responsibility reminder again',
@@ -483,6 +501,9 @@
             cutApart: 'La zone tracée ne recouvre pas ce lieu : rien n\'a été modifié.',
             cutInside: 'La zone tracée est entièrement à l\'intérieur du lieu : un lieu ne peut pas avoir de trou, rien n\'a été modifié.',
             cutEmpty: 'Il ne resterait rien du lieu : rien n\'a été modifié.',
+            cutConfT: 'Supprimer les autres morceaux\u00a0?',
+            cutConfB: (n, a) => '<p>Retirer cette zone coupe le lieu en plusieurs morceaux. Seul le plus grand est gardé\u00a0: ' + (n > 1 ? n + ' autres morceaux' : 'un autre morceau') + ' (' + a + ' en tout) ' + (n > 1 ? 'seraient supprimés' : 'serait supprimé') + ' du lieu.</p><p>Annuler dans WME (Ctrl+Z) les rend tant que rien n\'est enregistré.</p>',
+            cutConfOk: 'Retirer quand même',
             btnUndoAdd: 'Annuler le dernier ajout',
             kBack: 'Retour arrière',
             lblOnSel: 'Sur la sélection',
@@ -494,23 +515,30 @@
             batchRefused: n => n + ' refusés par WME',
             batchQuota: (n, h) => n + ' non traités\u00a0: plafond horaire atteint, reprise à ' + h,
             quotaFull: h => 'Plafond horaire des éditions scriptées atteint\u00a0: reprise à ' + h + '.',
-            hReplB: '<p>Si un lieu de type zone est sélectionné au moment du clic, la fenêtre propose aussi de <b>remplacer le contour</b> de ce lieu par celui tracé. C\'est un bouton secondaire\u00a0: <kbd>Entrée</kbd> crée toujours un nouveau lieu.</p><p><kbd>Alt</kbd> + clic, fenêtre ouverte, <b>ajoute</b> une zone au contour (ce que la tolérance a laissé, ou ce qui était hors de l\'écran) ; la tolérance règle alors le dernier clic. <b>Annuler le dernier ajout</b> (ou <kbd>Retour arrière</kbd>) défait le dernier <kbd>Alt</kbd> + clic, un par un. Si un lieu de type zone était sélectionné avant le clic, <b>Agrandir</b> réunit la zone tracée au contour de ce lieu, s\'ils se touchent ou se recouvrent. Le contour réuni est retracé à la finesse de la baguette. <b>Retirer cette zone</b> fait l\'inverse\u00a0: le lieu perd ce qu\'il a en commun avec la zone tracée. Par exemple, dessinez la mer grossièrement en débordant sur la terre, puis cliquez sur la terre\u00a0: le rivage suit l\'imagerie, les autres côtés restent droits. Rien ne change si la zone est entièrement à l\'intérieur du lieu (un lieu ne peut pas avoir de trou).</p>',
+            hReplB: '<p>Si un lieu de type zone est sélectionné au moment du clic, la fenêtre propose aussi de <b>remplacer le contour</b> de ce lieu par celui tracé. C\'est un bouton secondaire\u00a0: <kbd>Entrée</kbd> crée toujours un nouveau lieu.</p><p><kbd>Alt</kbd> + clic, fenêtre ouverte, <b>ajoute</b> une zone au contour (ce que la tolérance a laissé, ou ce qui était hors de l\'écran) ; la tolérance règle alors le dernier clic. <b>Annuler le dernier ajout</b> (ou <kbd>Retour arrière</kbd>) défait le dernier <kbd>Alt</kbd> + clic, un par un. Si un lieu de type zone était sélectionné avant le clic, <b>Agrandir</b> réunit la zone tracée au contour de ce lieu, s\'ils se touchent ou se recouvrent. Le contour réuni est retracé à la finesse de la baguette. <b>Retirer cette zone</b> fait l\'inverse\u00a0: le lieu perd ce qu\'il a en commun avec la zone tracée. Par exemple, dessinez la mer grossièrement en débordant sur la terre, puis cliquez sur la terre\u00a0: le rivage suit l\'imagerie, les autres côtés restent droits. Rien ne change si la zone est entièrement à l\'intérieur du lieu (un lieu ne peut pas avoir de trou).</p><p><b>Pour retirer une zone d\'un lieu</b>\u00a0: sélectionnez le lieu de type zone, allumez la baguette, puis cliquez dans la zone à enlever\u00a0; la fenêtre propose alors <b>Retirer cette zone</b>. Si le lieu est coupé en morceaux, seul le plus grand est gardé, et le script demande confirmation avant de supprimer des morceaux d\'une taille notable.</p>',
             hAvoidT: 'Éviter les lieux voisins',
             hAvoidB: '<p>Avec <b>Éviter les lieux de même catégorie</b> (coché par défaut), la zone tracée s\'arrête aux lieux de type zone de la catégorie choisie\u00a0: elle ne se superpose plus à un bois ou à un lac déjà cartographié. Si un lieu coupe la zone en deux, seul le morceau cliqué est gardé. Un clic dans un tel lieu ne trace rien.</p><p>Le <b>chevauchement toléré</b> (0 à 300\u00a0m, 50 par défaut) laisse la zone empiéter un peu sur le voisin, pour une frontière commune propre, mais jamais de plus de la moitié de sa profondeur\u00a0: un petit lieu n\'est jamais recouvert en entier. Un lieu entièrement entouré par la zone (une clairière au milieu d\'un bois) ne peut pas être évité, un lieu Waze ne pouvant pas avoir de trou\u00a0: la fenêtre le signale.</p><p>Avec <kbd>Alt</kbd>\u00a0+\u00a0clic, la même règle vaut pour chaque zone ajoutée\u00a0; un clic dans la zone déjà tracée n\'ajoute rien. Le lieu choisi avant le clic n\'est pas évité (Remplacer, Agrandir).</p>',
             hLotB: '<p>Avec plusieurs lieux sélectionnés, Cloner, D\'équerre et Simplifier s\'appliquent à chacun (boutons «\u00a0Sur la sélection\u00a0» ci-dessus, ou raccourcis), avec un bilan à la fin. Chaque lieu modifié compte dans le plafond horaire (section ci-dessous). Pivoter et Redimensionner traitent un lieu à la fois. Ces outils ne s\'appliquent qu\'aux lieux.</p>',
             quotaLeft: (r, m) => 'Éditions scriptées cette heure\u00a0: reste ' + r + ' sur ' + m,
             quotaShort: (r, m) => r + '/' + m,
             quotaTip: 'Heure glissante, tous les outils du script compris. Une édition = un lieu modifié entre deux enregistrements\u00a0; réservée à l\'écriture, comptée à l\'enregistrement.',
-            quotaBlocked: 'Le compteur d\'éditions a été retouché\u00a0: les éditions scriptées sont bloquées pendant une heure.',
+            quotaBlocked: 'Cette version est retirée\u00a0: les éditions scriptées sont bloquées jusqu\'à la mise à jour du script.',
+            vmRetiree: (n, v, m) => n + ' v' + v + ' est retirée\u00a0: une version corrigée est publiée (v' + m + ' ou plus récente). Le script est arrêté tant qu\'il n\'est pas mis à jour (Tampermonkey ▸ Rechercher des mises à jour).',
+            vmModifiee: (n, v) => n + ' v' + v + ' ne correspond pas au code publié (copie modifiée ou abîmée). Il tourne quand même, mais personne n\'a relu cette copie\u00a0: réinstallez-le depuis sa page officielle, sauf si vous l\'avez modifié vous-même.',
+            vmInconnue: (n, v) => n + ' v' + v + ' n\'est pas une version publiée. Il tourne quand même, mais personne ne l\'a relue\u00a0: installez la version officielle, sauf si vous la testez.',
+            vmMaj: 'Mettre à jour',
+            vmPage: 'Page officielle',
+            vmMasquer: 'Masquer jusqu\'au prochain chargement',
+            vmFermer: 'Fermer',
             cloneNoRoom: 'Pas de place libre à côté de ce lieu\u00a0: rien n\'est cloné (la copie aurait recouvert un lieu).',
             cloneUnknown: 'Les lieux n\'ont pas pu être lus\u00a0: rien n\'est cloné (contrôle de doublon impossible).',
             batchNoRoom: n => n + ' non clonés\u00a0: pas de place libre à côté de l\'original',
             hQuotaT: 'Plafond horaire',
             hQuotaB: (e, m) => '<p>Au plus <b>' + m + ' éditions scriptées par heure glissante</b> et par éditeur (doctrine France des scripts), quel que soit l\'outil\u00a0: lieu créé à la baguette, contour remplacé, Cloner, D\'équerre, Simplifier, Pivoter, Redimensionner, sur un lieu ou sur un lot. Le reste est affiché dans cet onglet, dans la fenêtre de la baguette et dans la barre d\'outils. Aucun réglage ne le relève.</p><p>Une édition = un lieu modifié entre deux enregistrements, comme WME l\'enregistre\u00a0: plusieurs pas sur le même lieu (flèches de Pivoter, un clone et ses catégories) comptent une fois. Une édition est réservée quand le script l\'écrit et comptée à l\'enregistrement\u00a0; quitter la page sans enregistrer rend les réservations\u00a0; une édition annulée par Ctrl+Z reste réservée jusqu\'à la fin de son heure.</p>',
             hSrcT: 'Sources et données',
-            hSrcB: '<p><b>Imagerie</b>\u00a0: la baguette lit l\'imagerie satellite affichée par WME (fournie par Google à travers WME), y compris les imageries supplémentaires que vous avez allumées dans WME (Pléiades, WorldView…), empilées comme à l\'écran\u00a0; leurs tuiles viennent de earthengine.googleapis.com. Dans l\'éditeur, à votre clic, elle relit les tuiles que WME vient d\'afficher — même adresse, sans cookie —, autour du clic seulement et le temps du calcul\u00a0: rien n\'est gardé une fois la baguette arrêtée, et rien n\'entre dans la carte que le contour que vous acceptez.</p><p><b>Contrôle de version</b>\u00a0: au démarrage, le script lit <code>version-min.json</code> dans son dépôt GitHub (raw.githubusercontent.com) — une version retirée ou modifiée ne démarre pas\u00a0; une fois par jour, il lit la version publiée sur GreasyFork (update.greasyfork.org). Ces requêtes n\'envoient rien d\'autre que la requête elle-même. Pour une version non publiée, votre pseudo (lu dans WME, ou sur Waze Discuss, même site) est comparé sur votre ordinateur seulement.</p><p>Rien d\'autre ne quitte le navigateur. Crédits\u00a0: WASD42, le fork de mapomatic et iD (section suivante).</p>',
+            hSrcB: '<p><b>Imagerie</b>\u00a0: la baguette lit l\'imagerie satellite affichée par WME (fournie par Google à travers WME), y compris les imageries supplémentaires que vous avez allumées dans WME (Pléiades, WorldView…), empilées comme à l\'écran\u00a0; leurs tuiles viennent de earthengine.googleapis.com. Dans l\'éditeur, à votre clic, elle relit les tuiles que WME vient d\'afficher — même adresse, sans cookie —, autour du clic seulement et le temps du calcul\u00a0: rien n\'est gardé une fois la baguette arrêtée, et rien n\'entre dans la carte que le contour que vous acceptez.</p><p><b>Contrôle de version</b>\u00a0: au démarrage, le script lit <code>version-min.json</code> dans son dépôt GitHub (raw.githubusercontent.com) — une version retirée s\'arrête, une version non publiée ou modifiée tourne sous une bannière rouge d\'avertissement\u00a0; une fois par jour, il lit la version publiée sur GreasyFork (update.greasyfork.org). Ces requêtes n\'envoient rien d\'autre que la requête elle-même. Pour épargner cette bannière aux testeurs, votre pseudo WME est comparé à leur liste sur votre ordinateur seulement.</p><p>Rien d\'autre ne quitte le navigateur. Crédits\u00a0: WASD42, le fork de mapomatic et iD (section suivante).</p>',
             remTitle: 'Vous restez responsable de vos éditions',
-            remBody: '<p>WME Magic Wand <b>propose</b>\u00a0: il n\'enregistre jamais rien lui\u2011même.</p><p>Chaque contour, clone ou retouche de forme arrive dans WME comme une modification en attente. Relisez\u2011la sur la carte, puis enregistrez\u2011la ou annulez\u2011la dans WME.</p><p>Ce que vous enregistrez est votre édition, comme si vous l\'aviez faite à la main.</p>',
+            remBody: '<p>WME MagicWand <b>propose</b>\u00a0: il n\'enregistre jamais rien lui\u2011même.</p><p>Chaque contour, clone ou retouche de forme arrive dans WME comme une modification en attente. Relisez\u2011la sur la carte, puis enregistrez\u2011la ou annulez\u2011la dans WME.</p><p>Ce que vous enregistrez est votre édition, comme si vous l\'aviez faite à la main.</p>',
             remNote: 'Ce rappel s\'affiche une fois par navigateur\u00a0; il se revoit depuis l\'onglet du script.',
             remOk: 'J\'ai compris',
             remLink: 'Revoir le rappel de responsabilité',
@@ -650,6 +678,9 @@
             cutApart: 'Die gezeichnete Fläche überlappt diesen Ort nicht: nichts wurde geändert.',
             cutInside: 'Die gezeichnete Fläche liegt ganz im Ort: ein Ort kann kein Loch haben, nichts wurde geändert.',
             cutEmpty: 'Vom Ort bliebe nichts übrig: nichts wurde geändert.',
+            cutConfT: 'Die anderen Teile löschen?',
+            cutConfB: (n, a) => '<p>Das Abziehen dieser Fläche zerschneidet den Ort in mehrere Teile. Nur der größte bleibt: ' + (n > 1 ? n + ' weitere Teile' : 'ein weiteres Teil') + ' (' + a + ' insgesamt) ' + (n > 1 ? 'würden' : 'würde') + ' aus dem Ort gelöscht.</p><p>Rückgängig in WME (Strg+Z) holt sie zurück, solange nichts gespeichert ist.</p>',
+            cutConfOk: 'Trotzdem abziehen',
             btnUndoAdd: 'Letzte Ergänzung rückgängig machen',
             kBack: 'Rücktaste',
             lblOnSel: 'Auf die Auswahl',
@@ -661,23 +692,30 @@
             batchRefused: n => n + ' von WME abgelehnt',
             batchQuota: (n, h) => n + ' nicht bearbeitet: Stundenlimit erreicht, weiter ab ' + h,
             quotaFull: h => 'Stundenlimit für Skript-Bearbeitungen erreicht: weiter ab ' + h + '.',
-            hReplB: '<p>Ist beim Klick genau ein Flächenort ausgewählt, bietet das Fenster zusätzlich <b>Umriss ersetzen</b> an: der Ort erhält den gezeichneten Umriss. Das ist eine Nebenschaltfläche: <kbd>Enter</kbd> legt weiterhin einen neuen Ort an.</p><p><kbd>Alt</kbd> + Klick bei offenem Fenster <b>fügt</b> dem Umriss eine Fläche <b>hinzu</b> (was die Toleranz ausgelassen hat oder außerhalb des Bildschirms lag); die Toleranz gilt dann für den letzten Klick. <b>Letzte Ergänzung rückgängig machen</b> (oder <kbd>Rücktaste</kbd>) nimmt den letzten <kbd>Alt</kbd> + Klick zurück, einen nach dem anderen. War vor dem Klick ein Flächenort ausgewählt, vereint <b>Erweitern</b> die gezeichnete Fläche mit dessen Umriss, sofern sie sich berühren oder überlappen. Der vereinte Umriss wird mit der Genauigkeit des Zauberstabs neu gezeichnet. <b>Diese Fläche abziehen</b> macht das Gegenteil: der Ort verliert, was er mit der gezeichneten Fläche gemeinsam hat. Zum Beispiel das Meer grob über das Land zeichnen, dann auf das Land klicken: die Küste folgt dem Bild, die anderen Seiten bleiben gerade. Liegt die Fläche ganz im Ort, ändert sich nichts (ein Ort kann kein Loch haben).</p>',
+            hReplB: '<p>Ist beim Klick genau ein Flächenort ausgewählt, bietet das Fenster zusätzlich <b>Umriss ersetzen</b> an: der Ort erhält den gezeichneten Umriss. Das ist eine Nebenschaltfläche: <kbd>Enter</kbd> legt weiterhin einen neuen Ort an.</p><p><kbd>Alt</kbd> + Klick bei offenem Fenster <b>fügt</b> dem Umriss eine Fläche <b>hinzu</b> (was die Toleranz ausgelassen hat oder außerhalb des Bildschirms lag); die Toleranz gilt dann für den letzten Klick. <b>Letzte Ergänzung rückgängig machen</b> (oder <kbd>Rücktaste</kbd>) nimmt den letzten <kbd>Alt</kbd> + Klick zurück, einen nach dem anderen. War vor dem Klick ein Flächenort ausgewählt, vereint <b>Erweitern</b> die gezeichnete Fläche mit dessen Umriss, sofern sie sich berühren oder überlappen. Der vereinte Umriss wird mit der Genauigkeit des Zauberstabs neu gezeichnet. <b>Diese Fläche abziehen</b> macht das Gegenteil: der Ort verliert, was er mit der gezeichneten Fläche gemeinsam hat. Zum Beispiel das Meer grob über das Land zeichnen, dann auf das Land klicken: die Küste folgt dem Bild, die anderen Seiten bleiben gerade. Liegt die Fläche ganz im Ort, ändert sich nichts (ein Ort kann kein Loch haben).</p><p><b>Eine Fläche von einem Ort abziehen</b>: den Flächenort auswählen, den Zauberstab einschalten, dann in die zu entfernende Fläche klicken; das Fenster bietet dann <b>Diese Fläche abziehen</b> an. Wird der Ort in Teile zerschnitten, bleibt nur der größte, und das Skript fragt nach, bevor es Teile von nennenswerter Größe löscht.</p>',
             hAvoidT: 'Nachbarorte aussparen',
             hAvoidB: '<p>Mit <b>Orte derselben Kategorie aussparen</b> (standardmäßig an) endet die gezeichnete Fläche an den Flächenorten der gewählten Kategorie: sie liegt nicht mehr über einem bereits erfassten Wald oder See. Teilt ein Ort die Fläche in zwei, bleibt nur der angeklickte Teil. Ein Klick in einen solchen Ort zeichnet nichts.</p><p>Die <b>erlaubte Überlappung</b> (0 bis 300 m, standardmäßig 50) lässt die Fläche ein wenig in den Nachbarn hineinreichen, für eine saubere gemeinsame Grenze, aber nie mehr als die Hälfte seiner Tiefe: ein kleiner Ort wird nie ganz überdeckt. Ein von der Fläche ganz umschlossener Ort (eine Lichtung mitten im Wald) lässt sich nicht aussparen, da ein Waze-Ort kein Loch haben kann: das Fenster weist darauf hin.</p><p>Mit <kbd>Alt</kbd> + Klick gilt dieselbe Regel für jede hinzugefügte Fläche; ein Klick in die bereits gezeichnete Fläche fügt nichts hinzu. Der vor dem Klick gewählte Ort wird nicht ausgespart (Ersetzen, Erweitern).</p>',
             hLotB: '<p>Sind mehrere Orte ausgewählt, wirken Klonen, Begradigen und Vereinfachen auf jeden davon (Schaltflächen „Auf die Auswahl“ oben oder Tastenkürzel), mit einer Bilanz am Ende. Jeder geänderte Ort zählt zum Stundenlimit (Abschnitt unten). Drehen und Skalieren bearbeiten einen Ort nach dem anderen. Diese Werkzeuge gelten nur für Orte.</p>',
             quotaLeft: (r, m) => 'Skript-Bearbeitungen in dieser Stunde: noch ' + r + ' von ' + m,
             quotaShort: (r, m) => r + '/' + m,
             quotaTip: 'Gleitende Stunde, alle Werkzeuge des Skripts zusammen. Eine Bearbeitung = ein zwischen zwei Speichervorgängen geänderter Ort; beim Schreiben reserviert, beim Speichern gezählt.',
-            quotaBlocked: 'Der Bearbeitungszähler wurde verändert: Skript-Bearbeitungen sind eine Stunde lang gesperrt.',
+            quotaBlocked: 'Diese Version wurde zurückgezogen: Skript-Bearbeitungen sind bis zum Update des Skripts gesperrt.',
+            vmRetiree: (n, v, m) => n + ' v' + v + ' wurde zurückgezogen: eine korrigierte Version ist veröffentlicht (v' + m + ' oder neuer). Das Skript ist angehalten, bis es aktualisiert wird (Tampermonkey ▸ Nach Updates suchen).',
+            vmModifiee: (n, v) => n + ' v' + v + ' entspricht nicht dem veröffentlichten Code (veränderte oder beschädigte Kopie). Es läuft trotzdem, aber niemand hat diese Kopie geprüft: von der offiziellen Seite neu installieren, außer Sie haben es selbst geändert.',
+            vmInconnue: (n, v) => n + ' v' + v + ' ist keine veröffentlichte Version. Sie läuft trotzdem, aber niemand hat sie geprüft: die offizielle Version installieren, außer Sie testen sie.',
+            vmMaj: 'Aktualisieren',
+            vmPage: 'Offizielle Seite',
+            vmMasquer: 'Bis zum nächsten Laden ausblenden',
+            vmFermer: 'Schließen',
             cloneNoRoom: 'Kein freier Platz neben diesem Ort: nichts geklont (die Kopie hätte einen Ort überdeckt).',
             cloneUnknown: 'Die Orte konnten nicht gelesen werden: nichts geklont (keine Doppelprüfung möglich).',
             batchNoRoom: n => n + ' nicht geklont: kein freier Platz neben dem Original',
             hQuotaT: 'Stundenlimit',
             hQuotaB: (e, m) => '<p>Höchstens <b>' + m + ' Skript-Bearbeitungen pro gleitender Stunde</b> und Editor (Skript-Doktrin Frankreich), gleich mit welchem Werkzeug: mit dem Zauberstab angelegter Ort, ersetzter Umriss, Klonen, Begradigen, Vereinfachen, Drehen, Skalieren, für einen Ort oder einen Stapel. Der Rest wird in diesem Tab, im Fenster des Zauberstabs und in der Werkzeugleiste angezeigt. Keine Einstellung hebt ihn an.</p><p>Eine Bearbeitung = ein zwischen zwei Speichervorgängen geänderter Ort, so wie WME speichert: mehrere Schritte am selben Ort (Pfeiltasten beim Drehen, ein Klon und seine Kategorien) zählen einmal. Eine Bearbeitung wird beim Schreiben reserviert und beim Speichern gezählt; wer die Seite ohne Speichern verlässt, erhält die Reservierungen zurück; eine mit Strg+Z rückgängig gemachte Bearbeitung bleibt bis zum Ende ihrer Stunde reserviert.</p>',
             hSrcT: 'Quellen und Daten',
-            hSrcB: '<p><b>Bilder</b>: der Zauberstab liest das von WME angezeigte Satellitenbild (von Google über WME bereitgestellt), einschließlich der zusätzlichen Bildebenen, die Sie in WME eingeschaltet haben (Pléiades, WorldView…), so übereinander gelegt wie auf dem Bildschirm; deren Kacheln kommen von earthengine.googleapis.com. Im Editor, bei Ihrem Klick, liest er die Kacheln erneut, die WME gerade angezeigt hat — gleiche Adresse, ohne Cookies —, nur um den Klick und nur für die Berechnung: nach dem Ausschalten des Zauberstabs wird nichts behalten, und nur der Umriss, den Sie annehmen, gelangt in die Karte.</p><p><b>Versionsprüfung</b>: beim Start liest das Skript <code>version-min.json</code> aus seinem GitHub-Repository (raw.githubusercontent.com) — eine zurückgezogene oder veränderte Version startet nicht; einmal am Tag liest es die auf GreasyFork veröffentlichte Version (update.greasyfork.org). Diese Anfragen übertragen nichts außer der Anfrage selbst. Bei einer unveröffentlichten Version wird Ihr Benutzername (in WME gelesen, oder bei Waze Discuss auf derselben Website) nur auf Ihrem Rechner verglichen.</p><p>Sonst verlässt nichts den Browser. Danksagung: WASD42, der Fork von mapomatic und iD (nächster Abschnitt).</p>',
+            hSrcB: '<p><b>Bilder</b>: der Zauberstab liest das von WME angezeigte Satellitenbild (von Google über WME bereitgestellt), einschließlich der zusätzlichen Bildebenen, die Sie in WME eingeschaltet haben (Pléiades, WorldView…), so übereinander gelegt wie auf dem Bildschirm; deren Kacheln kommen von earthengine.googleapis.com. Im Editor, bei Ihrem Klick, liest er die Kacheln erneut, die WME gerade angezeigt hat — gleiche Adresse, ohne Cookies —, nur um den Klick und nur für die Berechnung: nach dem Ausschalten des Zauberstabs wird nichts behalten, und nur der Umriss, den Sie annehmen, gelangt in die Karte.</p><p><b>Versionsprüfung</b>: beim Start liest das Skript <code>version-min.json</code> aus seinem GitHub-Repository (raw.githubusercontent.com) — eine zurückgezogene Version hält an, eine unveröffentlichte oder veränderte läuft unter einem roten Warnbanner; einmal am Tag liest es die auf GreasyFork veröffentlichte Version (update.greasyfork.org). Diese Anfragen übertragen nichts außer der Anfrage selbst. Damit Tester dieses Banner nicht sehen, wird Ihr WME-Benutzername nur auf Ihrem Rechner mit ihrer Liste verglichen.</p><p>Sonst verlässt nichts den Browser. Danksagung: WASD42, der Fork von mapomatic und iD (nächster Abschnitt).</p>',
             remTitle: 'Sie bleiben für Ihre Bearbeitungen verantwortlich',
-            remBody: '<p>WME Magic Wand <b>schlägt vor</b>: es speichert nie selbst etwas.</p><p>Jeder Umriss, jeder Klon und jede Formänderung kommt in WME als ausstehende Änderung an. Prüfen Sie sie auf der Karte, dann speichern Sie sie in WME oder machen Sie sie dort rückgängig.</p><p>Was Sie speichern, ist Ihre Bearbeitung, als hätten Sie sie von Hand gemacht.</p>',
+            remBody: '<p>WME MagicWand <b>schlägt vor</b>: es speichert nie selbst etwas.</p><p>Jeder Umriss, jeder Klon und jede Formänderung kommt in WME als ausstehende Änderung an. Prüfen Sie sie auf der Karte, dann speichern Sie sie in WME oder machen Sie sie dort rückgängig.</p><p>Was Sie speichern, ist Ihre Bearbeitung, als hätten Sie sie von Hand gemacht.</p>',
             remNote: 'Dieser Hinweis erscheint einmal pro Browser; im Skript\u2011Tab können Sie ihn erneut ansehen.',
             remOk: 'Verstanden',
             remLink: 'Hinweis zur Verantwortung erneut anzeigen',
@@ -817,6 +855,9 @@
             cutApart: 'La zona trazada no se superpone a este lugar: no se ha cambiado nada.',
             cutInside: 'La zona trazada está totalmente dentro del lugar: un lugar no puede tener un hueco, no se ha cambiado nada.',
             cutEmpty: 'No quedaría nada del lugar: no se ha cambiado nada.',
+            cutConfT: '¿Borrar los demás trozos?',
+            cutConfB: (n, a) => '<p>Quitar esta zona corta el lugar en varios trozos. Solo se conserva el más grande: ' + (n > 1 ? 'otros ' + n + ' trozos' : 'otro trozo') + ' (' + a + ' en total) ' + (n > 1 ? 'se borrarían' : 'se borraría') + ' del lugar.</p><p>Deshacer en WME (Ctrl+Z) los recupera mientras no se haya guardado nada.</p>',
+            cutConfOk: 'Quitar de todos modos',
             btnUndoAdd: 'Deshacer la última adición',
             kBack: 'Retroceso',
             lblOnSel: 'En la selección',
@@ -828,23 +869,30 @@
             batchRefused: n => n + ' rechazados por WME',
             batchQuota: (n, h) => n + ' sin tratar: límite por hora alcanzado, se reanuda a las ' + h,
             quotaFull: h => 'Límite por hora de las ediciones del script alcanzado: se reanuda a las ' + h + '.',
-            hReplB: '<p>Si hay un lugar de tipo área seleccionado al hacer clic, la ventana ofrece además <b>Reemplazar el contorno</b> de ese lugar por el trazado. Es un botón secundario: <kbd>Intro</kbd> sigue creando un lugar nuevo.</p><p><kbd>Alt</kbd> + clic con la ventana abierta <b>añade</b> una zona al contorno (lo que la tolerancia dejó fuera o lo que estaba fuera de la pantalla); la tolerancia ajusta entonces el último clic. <b>Deshacer la última adición</b> (o <kbd>Retroceso</kbd>) deshace el último <kbd>Alt</kbd> + clic, uno a uno. Si había un lugar de tipo área seleccionado antes del clic, <b>Ampliar</b> une la zona trazada al contorno de ese lugar, si se tocan o se superponen. El contorno unido se vuelve a trazar con la precisión de la varita. <b>Quitar esta zona</b> hace lo contrario: el lugar pierde lo que comparte con la zona trazada. Por ejemplo, dibuje el mar a grandes rasgos sobre la tierra y haga clic en la tierra: la costa sigue la imagen y los demás lados quedan rectos. No cambia nada si la zona está totalmente dentro del lugar (un lugar no puede tener un hueco).</p>',
+            hReplB: '<p>Si hay un lugar de tipo área seleccionado al hacer clic, la ventana ofrece además <b>Reemplazar el contorno</b> de ese lugar por el trazado. Es un botón secundario: <kbd>Intro</kbd> sigue creando un lugar nuevo.</p><p><kbd>Alt</kbd> + clic con la ventana abierta <b>añade</b> una zona al contorno (lo que la tolerancia dejó fuera o lo que estaba fuera de la pantalla); la tolerancia ajusta entonces el último clic. <b>Deshacer la última adición</b> (o <kbd>Retroceso</kbd>) deshace el último <kbd>Alt</kbd> + clic, uno a uno. Si había un lugar de tipo área seleccionado antes del clic, <b>Ampliar</b> une la zona trazada al contorno de ese lugar, si se tocan o se superponen. El contorno unido se vuelve a trazar con la precisión de la varita. <b>Quitar esta zona</b> hace lo contrario: el lugar pierde lo que comparte con la zona trazada. Por ejemplo, dibuje el mar a grandes rasgos sobre la tierra y haga clic en la tierra: la costa sigue la imagen y los demás lados quedan rectos. No cambia nada si la zona está totalmente dentro del lugar (un lugar no puede tener un hueco).</p><p><b>Para quitar una zona de un lugar</b>: seleccione el lugar de tipo área, active la varita y haga clic dentro de la zona que quiere quitar; la ventana ofrece entonces <b>Quitar esta zona</b>. Si el lugar queda cortado en trozos, solo se conserva el más grande, y el script pide confirmación antes de borrar trozos de un tamaño apreciable.</p>',
             hAvoidT: 'Evitar los lugares vecinos',
             hAvoidB: '<p>Con <b>Evitar los lugares de la misma categoría</b> (activado por defecto), la zona trazada se detiene en los lugares de tipo área de la categoría elegida: ya no se superpone a un bosque o a un lago ya cartografiado. Si un lugar corta la zona en dos, solo se conserva la parte en la que hizo clic. Un clic dentro de uno de esos lugares no traza nada.</p><p>El <b>solapamiento tolerado</b> (0 a 300 m, 50 por defecto) deja que la zona invada un poco el lugar vecino, para un límite común limpio, pero nunca más de la mitad de su profundidad: un lugar pequeño nunca queda cubierto entero. Un lugar rodeado por completo por la zona (un claro en medio de un bosque) no se puede evitar, porque un lugar de Waze no puede tener agujeros: la ventana lo indica.</p><p>Con <kbd>Alt</kbd> + clic, la misma regla vale para cada zona añadida; un clic dentro de la zona ya trazada no añade nada. El lugar elegido antes del clic no se evita (Reemplazar, Ampliar).</p>',
             hLotB: '<p>Con varios lugares seleccionados, Clonar, Escuadrar y Simplificar se aplican a cada uno (botones «En la selección» de arriba, o los atajos), con un resumen al final. Cada lugar modificado cuenta en el límite por hora (sección de abajo). Girar y Redimensionar tratan un lugar cada vez. Estas herramientas solo se aplican a lugares.</p>',
             quotaLeft: (r, m) => 'Ediciones del script en esta hora: quedan ' + r + ' de ' + m,
             quotaShort: (r, m) => r + '/' + m,
             quotaTip: 'Hora móvil, todas las herramientas del script incluidas. Una edición = un lugar modificado entre dos guardados; reservada al escribirla, contada al guardar.',
-            quotaBlocked: 'El contador de ediciones fue alterado: las ediciones del script quedan bloqueadas una hora.',
+            quotaBlocked: 'Esta versión ha sido retirada: las ediciones del script quedan bloqueadas hasta que se actualice.',
+            vmRetiree: (n, v, m) => n + ' v' + v + ' ha sido retirada: hay una versión corregida publicada (v' + m + ' o posterior). El script está detenido hasta que se actualice (Tampermonkey ▸ Buscar actualizaciones).',
+            vmModifiee: (n, v) => n + ' v' + v + ' no coincide con el código publicado (copia modificada o dañada). Funciona igualmente, pero nadie ha revisado esta copia: reinstálelo desde su página oficial, salvo si lo modificó usted mismo.',
+            vmInconnue: (n, v) => n + ' v' + v + ' no es una versión publicada. Funciona igualmente, pero nadie la ha revisado: instale la versión oficial, salvo si la está probando.',
+            vmMaj: 'Actualizar',
+            vmPage: 'Página oficial',
+            vmMasquer: 'Ocultar hasta la próxima carga',
+            vmFermer: 'Cerrar',
             cloneNoRoom: 'No hay sitio libre junto a este lugar: no se clonó nada (la copia habría cubierto un lugar).',
             cloneUnknown: 'No se pudieron leer los lugares: no se clonó nada (control de duplicados imposible).',
             batchNoRoom: n => n + ' sin clonar: no hay sitio libre junto al original',
             hQuotaT: 'Límite por hora',
             hQuotaB: (e, m) => '<p>Como máximo <b>' + m + ' ediciones del script por hora móvil</b> y por editor (doctrina de scripts de Francia), sea cual sea la herramienta: lugar creado con la varita, contorno reemplazado, Clonar, Escuadrar, Simplificar, Girar, Redimensionar, en un lugar o en un lote. Lo que queda se muestra en esta pestaña, en la ventana de la varita y en la barra de herramientas. Ningún ajuste lo sube.</p><p>Una edición = un lugar modificado entre dos guardados, como lo guarda WME: varios pasos sobre el mismo lugar (flechas de Girar, un clon y sus categorías) cuentan una vez. Una edición se reserva cuando el script la escribe y se cuenta al guardar; salir de la página sin guardar devuelve las reservas; una edición deshecha con Ctrl+Z sigue reservada hasta que acabe su hora.</p>',
             hSrcT: 'Fuentes y datos',
-            hSrcB: '<p><b>Imágenes</b>: la varita lee la imagen satelital que muestra WME (proporcionada por Google a través de WME), incluidas las capas de imágenes adicionales que haya activado en WME (Pléiades, WorldView…), superpuestas como en pantalla; sus teselas vienen de earthengine.googleapis.com. Dentro del editor, con su clic, vuelve a leer las teselas que WME acaba de mostrar — misma dirección, sin cookies —, solo alrededor del clic y solo para el cálculo: nada se guarda una vez apagada la varita, y al mapa solo llega el contorno que usted acepta.</p><p><b>Control de versión</b>: al arrancar, el script lee <code>version-min.json</code> en su repositorio de GitHub (raw.githubusercontent.com) — una versión retirada o alterada no arranca; una vez al día lee la versión publicada en GreasyFork (update.greasyfork.org). Estas peticiones no envían nada más que la propia petición. Para una versión no publicada, su nombre de usuario (leído en WME, o en Waze Discuss, mismo sitio) se compara solo en su ordenador.</p><p>Nada más sale del navegador. Créditos: WASD42, el fork de mapomatic e iD (sección siguiente).</p>',
+            hSrcB: '<p><b>Imágenes</b>: la varita lee la imagen satelital que muestra WME (proporcionada por Google a través de WME), incluidas las capas de imágenes adicionales que haya activado en WME (Pléiades, WorldView…), superpuestas como en pantalla; sus teselas vienen de earthengine.googleapis.com. Dentro del editor, con su clic, vuelve a leer las teselas que WME acaba de mostrar — misma dirección, sin cookies —, solo alrededor del clic y solo para el cálculo: nada se guarda una vez apagada la varita, y al mapa solo llega el contorno que usted acepta.</p><p><b>Control de versión</b>: al arrancar, el script lee <code>version-min.json</code> en su repositorio de GitHub (raw.githubusercontent.com) — una versión retirada se detiene; una no publicada o alterada funciona bajo un aviso rojo; una vez al día lee la versión publicada en GreasyFork (update.greasyfork.org). Estas peticiones no envían nada más que la propia petición. Para ahorrar ese aviso a los probadores, su nombre de usuario de WME se compara con su lista solo en su ordenador.</p><p>Nada más sale del navegador. Créditos: WASD42, el fork de mapomatic e iD (sección siguiente).</p>',
             remTitle: 'Usted sigue siendo responsable de sus ediciones',
-            remBody: '<p>WME Magic Wand <b>propone</b>: nunca guarda nada por sí mismo.</p><p>Cada contorno, clon o cambio de forma llega a WME como una edición pendiente. Revísela en el mapa y luego guárdela o deshágala en WME.</p><p>Lo que usted guarda es su edición, como si la hubiera hecho a mano.</p>',
+            remBody: '<p>WME MagicWand <b>propone</b>: nunca guarda nada por sí mismo.</p><p>Cada contorno, clon o cambio de forma llega a WME como una edición pendiente. Revísela en el mapa y luego guárdela o deshágala en WME.</p><p>Lo que usted guarda es su edición, como si la hubiera hecho a mano.</p>',
             remNote: 'Este aviso se muestra una vez por navegador; puede volver a verlo desde la pestaña del script.',
             remOk: 'Entendido',
             remLink: 'Volver a ver el aviso de responsabilidad',
@@ -984,6 +1032,9 @@
             cutApart: 'La zona tracciata non si sovrappone a questo luogo: non è stato modificato nulla.',
             cutInside: 'La zona tracciata è tutta dentro il luogo: un luogo non può avere un buco, non è stato modificato nulla.',
             cutEmpty: 'Del luogo non resterebbe nulla: non è stato modificato nulla.',
+            cutConfT: 'Eliminare gli altri pezzi?',
+            cutConfB: (n, a) => '<p>Togliere questa zona taglia il luogo in più pezzi. Resta solo il più grande: ' + (n > 1 ? 'altri ' + n + ' pezzi' : 'un altro pezzo') + ' (' + a + ' in tutto) ' + (n > 1 ? 'verrebbero eliminati' : 'verrebbe eliminato') + ' dal luogo.</p><p>Annulla in WME (Ctrl+Z) li recupera finché non si salva nulla.</p>',
+            cutConfOk: 'Togli comunque',
             btnUndoAdd: "Annulla l'ultima aggiunta",
             kBack: 'Backspace',
             lblOnSel: 'Sulla selezione',
@@ -995,23 +1046,30 @@
             batchRefused: n => n + ' rifiutati da WME',
             batchQuota: (n, h) => n + ' non trattati: limite orario raggiunto, si riprende alle ' + h,
             quotaFull: h => 'Limite orario delle modifiche dello script raggiunto: si riprende alle ' + h + '.',
-            hReplB: '<p>Se al momento del clic è selezionato un luogo di tipo area, la finestra propone anche di <b>sostituire il contorno</b> di quel luogo con quello tracciato. È un pulsante secondario: <kbd>Invio</kbd> crea sempre un nuovo luogo.</p><p><kbd>Alt</kbd> + clic a finestra aperta <b>aggiunge</b> una zona al contorno (ciò che la tolleranza ha escluso o ciò che era fuori schermo); la tolleranza regola allora l\'ultimo clic. <b>Annulla l\'ultima aggiunta</b> (o <kbd>Backspace</kbd>) annulla l\'ultimo <kbd>Alt</kbd> + clic, uno alla volta. Se prima del clic era selezionato un luogo di tipo area, <b>Amplia</b> unisce la zona tracciata al contorno di quel luogo, se si toccano o si sovrappongono. Il contorno unito viene ritracciato con la precisione della bacchetta. <b>Togli questa zona</b> fa il contrario: il luogo perde ciò che ha in comune con la zona tracciata. Per esempio, disegna il mare a grandi linee sopra la terra, poi clicca sulla terra: la costa segue l\'immagine, gli altri lati restano dritti. Non cambia nulla se la zona è tutta dentro il luogo (un luogo non può avere un buco).</p>',
+            hReplB: '<p>Se al momento del clic è selezionato un luogo di tipo area, la finestra propone anche di <b>sostituire il contorno</b> di quel luogo con quello tracciato. È un pulsante secondario: <kbd>Invio</kbd> crea sempre un nuovo luogo.</p><p><kbd>Alt</kbd> + clic a finestra aperta <b>aggiunge</b> una zona al contorno (ciò che la tolleranza ha escluso o ciò che era fuori schermo); la tolleranza regola allora l\'ultimo clic. <b>Annulla l\'ultima aggiunta</b> (o <kbd>Backspace</kbd>) annulla l\'ultimo <kbd>Alt</kbd> + clic, uno alla volta. Se prima del clic era selezionato un luogo di tipo area, <b>Amplia</b> unisce la zona tracciata al contorno di quel luogo, se si toccano o si sovrappongono. Il contorno unito viene ritracciato con la precisione della bacchetta. <b>Togli questa zona</b> fa il contrario: il luogo perde ciò che ha in comune con la zona tracciata. Per esempio, disegna il mare a grandi linee sopra la terra, poi clicca sulla terra: la costa segue l\'immagine, gli altri lati restano dritti. Non cambia nulla se la zona è tutta dentro il luogo (un luogo non può avere un buco).</p><p><b>Per togliere una zona da un luogo</b>: seleziona il luogo di tipo area, accendi la bacchetta, poi clicca dentro la zona da togliere; la finestra propone allora <b>Togli questa zona</b>. Se il luogo resta tagliato in pezzi, resta solo il più grande, e lo script chiede conferma prima di eliminare pezzi di dimensione apprezzabile.</p>',
             hAvoidT: 'Evitare i luoghi vicini',
             hAvoidB: '<p>Con <b>Evita i luoghi della stessa categoria</b> (attivo per impostazione predefinita), la zona tracciata si ferma ai luoghi di tipo area della categoria scelta: non si sovrappone più a un bosco o a un lago già mappato. Se un luogo taglia la zona in due, resta solo la parte cliccata. Un clic dentro uno di questi luoghi non traccia nulla.</p><p>La <b>sovrapposizione tollerata</b> (da 0 a 300 m, 50 per impostazione predefinita) lascia sconfinare un po\' la zona nel vicino, per un confine comune pulito, ma mai oltre la metà della sua profondità: un luogo piccolo non viene mai coperto per intero. Un luogo interamente circondato dalla zona (una radura in mezzo a un bosco) non si può evitare, perché un luogo Waze non può avere buchi: la finestra lo segnala.</p><p>Con <kbd>Alt</kbd> + clic, la stessa regola vale per ogni zona aggiunta; un clic dentro la zona già tracciata non aggiunge nulla. Il luogo scelto prima del clic non è evitato (Sostituisci, Amplia).</p>',
             hLotB: '<p>Con più luoghi selezionati, Clona, Squadra e Semplifica si applicano a ciascuno (pulsanti «Sulla selezione» qui sopra, o le scorciatoie), con un riepilogo alla fine. Ogni luogo modificato conta nel limite orario (sezione qui sotto). Ruota e Ridimensiona trattano un luogo alla volta. Questi strumenti valgono solo per i luoghi.</p>',
             quotaLeft: (r, m) => 'Modifiche dello script in quest\'ora: ne restano ' + r + ' su ' + m,
             quotaShort: (r, m) => r + '/' + m,
             quotaTip: 'Ora mobile, tutti gli strumenti dello script insieme. Una modifica = un luogo cambiato tra due salvataggi; riservata quando viene scritta, contata al salvataggio.',
-            quotaBlocked: 'Il contatore delle modifiche è stato alterato: le modifiche dello script sono bloccate per un\'ora.',
+            quotaBlocked: 'Questa versione è stata ritirata: le modifiche dello script sono bloccate fino all\'aggiornamento.',
+            vmRetiree: (n, v, m) => n + ' v' + v + ' è stata ritirata: è pubblicata una versione corretta (v' + m + ' o successiva). Lo script è fermo finché non viene aggiornato (Tampermonkey ▸ Cerca aggiornamenti).',
+            vmModifiee: (n, v) => n + ' v' + v + ' non corrisponde al codice pubblicato (copia modificata o danneggiata). Funziona comunque, ma nessuno ha controllato questa copia: reinstallalo dalla sua pagina ufficiale, a meno che non l\'abbia modificato tu.',
+            vmInconnue: (n, v) => n + ' v' + v + ' non è una versione pubblicata. Funziona comunque, ma nessuno l\'ha controllata: installa la versione ufficiale, a meno che tu non la stia provando.',
+            vmMaj: 'Aggiorna',
+            vmPage: 'Pagina ufficiale',
+            vmMasquer: 'Nascondi fino al prossimo caricamento',
+            vmFermer: 'Chiudi',
             cloneNoRoom: 'Nessuno spazio libero accanto a questo luogo: nulla è stato clonato (la copia avrebbe coperto un luogo).',
             cloneUnknown: 'Non è stato possibile leggere i luoghi: nulla è stato clonato (controllo dei doppioni impossibile).',
             batchNoRoom: n => n + ' non clonati: nessuno spazio libero accanto all\'originale',
             hQuotaT: 'Limite orario',
             hQuotaB: (e, m) => '<p>Al massimo <b>' + m + ' modifiche dello script per ora mobile</b> e per editor (dottrina degli script per la Francia), qualunque sia lo strumento: luogo creato con la bacchetta, contorno sostituito, Clona, Squadra, Semplifica, Ruota, Ridimensiona, su un luogo o su un lotto. Il resto è mostrato in questa scheda, nella finestra della bacchetta e nella barra degli strumenti. Nessuna impostazione lo alza.</p><p>Una modifica = un luogo cambiato tra due salvataggi, come lo salva WME: più passi sullo stesso luogo (frecce di Ruota, un clone e le sue categorie) contano una volta. Una modifica è riservata quando lo script la scrive e contata al salvataggio; lasciare la pagina senza salvare restituisce le riserve; una modifica annullata con Ctrl+Z resta riservata fino alla fine della sua ora.</p>',
             hSrcT: 'Fonti e dati',
-            hSrcB: '<p><b>Immagini</b>: la bacchetta legge le immagini satellitari mostrate da WME (fornite da Google tramite WME), compresi i livelli di immagini aggiuntivi che hai acceso in WME (Pléiades, WorldView…), sovrapposti come sullo schermo; le loro tessere vengono da earthengine.googleapis.com. Nell\'editor, al tuo clic, rilegge le tessere che WME ha appena mostrato — stesso indirizzo, senza cookie —, solo attorno al clic e solo per il calcolo: nulla è conservato una volta spenta la bacchetta, e nella mappa entra solo il contorno che accetti.</p><p><b>Controllo della versione</b>: all\'avvio lo script legge <code>version-min.json</code> nel suo repository GitHub (raw.githubusercontent.com) — una versione ritirata o alterata non si avvia; una volta al giorno legge la versione pubblicata su GreasyFork (update.greasyfork.org). Queste richieste non inviano nient\'altro che la richiesta stessa. Per una versione non pubblicata, il tuo nome utente (letto in WME, o su Waze Discuss, stesso sito) è confrontato solo sul tuo computer.</p><p>Nient\'altro lascia il browser. Riconoscimenti: WASD42, il fork di mapomatic e iD (sezione successiva).</p>',
+            hSrcB: '<p><b>Immagini</b>: la bacchetta legge le immagini satellitari mostrate da WME (fornite da Google tramite WME), compresi i livelli di immagini aggiuntivi che hai acceso in WME (Pléiades, WorldView…), sovrapposti come sullo schermo; le loro tessere vengono da earthengine.googleapis.com. Nell\'editor, al tuo clic, rilegge le tessere che WME ha appena mostrato — stesso indirizzo, senza cookie —, solo attorno al clic e solo per il calcolo: nulla è conservato una volta spenta la bacchetta, e nella mappa entra solo il contorno che accetti.</p><p><b>Controllo della versione</b>: all\'avvio lo script legge <code>version-min.json</code> nel suo repository GitHub (raw.githubusercontent.com) — una versione ritirata si ferma; una non pubblicata o alterata funziona sotto un avviso rosso; una volta al giorno legge la versione pubblicata su GreasyFork (update.greasyfork.org). Queste richieste non inviano nient\'altro che la richiesta stessa. Per risparmiare quell\'avviso ai tester, il tuo nome utente WME è confrontato con il loro elenco solo sul tuo computer.</p><p>Nient\'altro lascia il browser. Riconoscimenti: WASD42, il fork di mapomatic e iD (sezione successiva).</p>',
             remTitle: 'Resta responsabile delle sue modifiche',
-            remBody: '<p>WME Magic Wand <b>propone</b>: non salva mai nulla da solo.</p><p>Ogni contorno, clone o modifica di forma arriva in WME come modifica in sospeso. La controlli sulla mappa, poi la salvi o la annulli in WME.</p><p>Ciò che salva è una sua modifica, come se l\'avesse fatta a mano.</p>',
+            remBody: '<p>WME MagicWand <b>propone</b>: non salva mai nulla da solo.</p><p>Ogni contorno, clone o modifica di forma arriva in WME come modifica in sospeso. La controlli sulla mappa, poi la salvi o la annulli in WME.</p><p>Ciò che salva è una sua modifica, come se l\'avesse fatta a mano.</p>',
             remNote: 'Questo promemoria compare una volta per browser; può rivederlo dalla scheda dello script.',
             remOk: 'Ho capito',
             remLink: 'Rivedere il promemoria sulla responsabilità',
@@ -1151,6 +1209,9 @@
             cutApart: 'A zona traçada não se sobrepõe a este lugar: nada foi alterado.',
             cutInside: 'A zona traçada está inteiramente dentro do lugar: um lugar não pode ter um buraco, nada foi alterado.',
             cutEmpty: 'Não sobraria nada do lugar: nada foi alterado.',
+            cutConfT: 'Excluir os outros pedaços?',
+            cutConfB: (n, a) => '<p>Retirar esta zona corta o lugar em vários pedaços. Só o maior é mantido: ' + (n > 1 ? 'outros ' + n + ' pedaços' : 'outro pedaço') + ' (' + a + ' no total) ' + (n > 1 ? 'seriam excluídos' : 'seria excluído') + ' do lugar.</p><p>Desfazer no WME (Ctrl+Z) os traz de volta enquanto nada for salvo.</p>',
+            cutConfOk: 'Retirar mesmo assim',
             btnUndoAdd: 'Desfazer a última adição',
             kBack: 'Backspace',
             lblOnSel: 'Na seleção',
@@ -1162,23 +1223,30 @@
             batchRefused: n => n + ' recusados pelo WME',
             batchQuota: (n, h) => n + ' não tratados: limite por hora atingido, retoma às ' + h,
             quotaFull: h => 'Limite por hora das edições do script atingido: retoma às ' + h + '.',
-            hReplB: '<p>Se um lugar do tipo área estiver selecionado no momento do clique, a janela também oferece <b>Substituir o contorno</b> desse lugar pelo traçado. É um botão secundário: <kbd>Enter</kbd> continua criando um lugar novo.</p><p><kbd>Alt</kbd> + clique com a janela aberta <b>adiciona</b> uma zona ao contorno (o que a tolerância deixou de fora ou o que estava fora da tela); a tolerância então ajusta o último clique. <b>Desfazer a última adição</b> (ou <kbd>Backspace</kbd>) desfaz o último <kbd>Alt</kbd> + clique, um de cada vez. Se um lugar do tipo área estava selecionado antes do clique, <b>Ampliar</b> une a zona traçada ao contorno desse lugar, se elas se tocam ou se sobrepõem. O contorno unido é retraçado com a precisão da varinha. <b>Retirar esta zona</b> faz o contrário: o lugar perde o que tem em comum com a zona traçada. Por exemplo, desenhe o mar de forma aproximada sobre a terra e clique na terra: a costa segue a imagem e os outros lados ficam retos. Nada muda se a zona estiver inteiramente dentro do lugar (um lugar não pode ter um buraco).</p>',
+            hReplB: '<p>Se um lugar do tipo área estiver selecionado no momento do clique, a janela também oferece <b>Substituir o contorno</b> desse lugar pelo traçado. É um botão secundário: <kbd>Enter</kbd> continua criando um lugar novo.</p><p><kbd>Alt</kbd> + clique com a janela aberta <b>adiciona</b> uma zona ao contorno (o que a tolerância deixou de fora ou o que estava fora da tela); a tolerância então ajusta o último clique. <b>Desfazer a última adição</b> (ou <kbd>Backspace</kbd>) desfaz o último <kbd>Alt</kbd> + clique, um de cada vez. Se um lugar do tipo área estava selecionado antes do clique, <b>Ampliar</b> une a zona traçada ao contorno desse lugar, se elas se tocam ou se sobrepõem. O contorno unido é retraçado com a precisão da varinha. <b>Retirar esta zona</b> faz o contrário: o lugar perde o que tem em comum com a zona traçada. Por exemplo, desenhe o mar de forma aproximada sobre a terra e clique na terra: a costa segue a imagem e os outros lados ficam retos. Nada muda se a zona estiver inteiramente dentro do lugar (um lugar não pode ter um buraco).</p><p><b>Para retirar uma zona de um lugar</b>: selecione o lugar do tipo área, ligue a varinha e clique dentro da zona a retirar; a janela oferece então <b>Retirar esta zona</b>. Se o lugar ficar cortado em pedaços, só o maior é mantido, e o script pede confirmação antes de excluir pedaços de tamanho considerável.</p>',
             hAvoidT: 'Evitar os lugares vizinhos',
             hAvoidB: '<p>Com <b>Evitar os lugares da mesma categoria</b> (ligado por padrão), a zona traçada para nos lugares do tipo área da categoria escolhida: ela não se sobrepõe mais a uma floresta ou a um lago já mapeado. Se um lugar corta a zona em duas, só a parte clicada é mantida. Um clique dentro de um desses lugares não traça nada.</p><p>A <b>sobreposição tolerada</b> (de 0 a 300 m, 50 por padrão) deixa a zona avançar um pouco sobre o vizinho, para um limite comum limpo, mas nunca mais que a metade da profundidade dele: um lugar pequeno nunca é coberto por inteiro. Um lugar totalmente cercado pela zona (uma clareira no meio de uma floresta) não pode ser evitado, já que um lugar do Waze não pode ter buraco: a janela avisa.</p><p>Com <kbd>Alt</kbd> + clique, a mesma regra vale para cada zona adicionada; um clique dentro da zona já traçada não adiciona nada. O lugar escolhido antes do clique não é evitado (Substituir, Ampliar).</p>',
             hLotB: '<p>Com vários lugares selecionados, Clonar, Esquadrar e Simplificar se aplicam a cada um (botões “Na seleção” acima, ou os atalhos), com um resumo no final. Cada lugar alterado conta no limite por hora (seção abaixo). Girar e Redimensionar tratam um lugar de cada vez. Essas ferramentas valem só para lugares.</p>',
             quotaLeft: (r, m) => 'Edições do script nesta hora: restam ' + r + ' de ' + m,
             quotaShort: (r, m) => r + '/' + m,
             quotaTip: 'Hora móvel, todas as ferramentas do script juntas. Uma edição = um lugar alterado entre dois salvamentos; reservada ao ser escrita, contada ao salvar.',
-            quotaBlocked: 'O contador de edições foi alterado: as edições do script ficam bloqueadas por uma hora.',
+            quotaBlocked: 'Esta versão foi retirada: as edições do script ficam bloqueadas até ele ser atualizado.',
+            vmRetiree: (n, v, m) => n + ' v' + v + ' foi retirada: há uma versão corrigida publicada (v' + m + ' ou mais recente). O script fica parado até ser atualizado (Tampermonkey ▸ Procurar atualizações).',
+            vmModifiee: (n, v) => n + ' v' + v + ' não corresponde ao código publicado (cópia modificada ou danificada). Ele funciona mesmo assim, mas ninguém revisou esta cópia: reinstale-o pela página oficial, a menos que você mesmo o tenha alterado.',
+            vmInconnue: (n, v) => n + ' v' + v + ' não é uma versão publicada. Ela funciona mesmo assim, mas ninguém a revisou: instale a versão oficial, a menos que esteja testando.',
+            vmMaj: 'Atualizar',
+            vmPage: 'Página oficial',
+            vmMasquer: 'Ocultar até o próximo carregamento',
+            vmFermer: 'Fechar',
             cloneNoRoom: 'Não há espaço livre ao lado deste lugar: nada foi clonado (a cópia teria coberto um lugar).',
             cloneUnknown: 'Não foi possível ler os lugares: nada foi clonado (verificação de duplicados impossível).',
             batchNoRoom: n => n + ' não clonados: não há espaço livre ao lado do original',
             hQuotaT: 'Limite por hora',
             hQuotaB: (e, m) => '<p>No máximo <b>' + m + ' edições do script por hora móvel</b> e por editor (doutrina de scripts da França), seja qual for a ferramenta: lugar criado com a varinha, contorno substituído, Clonar, Esquadrar, Simplificar, Girar, Redimensionar, em um lugar ou em um lote. O que resta aparece nesta aba, na janela da varinha e na barra de ferramentas. Nenhuma configuração o aumenta.</p><p>Uma edição = um lugar alterado entre dois salvamentos, como o WME salva: vários passos no mesmo lugar (setas de Girar, um clone e suas categorias) contam uma vez. Uma edição é reservada quando o script a escreve e contada ao salvar; sair da página sem salvar devolve as reservas; uma edição desfeita com Ctrl+Z continua reservada até o fim da sua hora.</p>',
             hSrcT: 'Fontes e dados',
-            hSrcB: '<p><b>Imagens</b>: a varinha lê a imagem de satélite exibida pelo WME (fornecida pelo Google através do WME), incluindo as camadas de imagens extras que você ativou no WME (Pléiades, WorldView…), sobrepostas como na tela; os blocos delas vêm de earthengine.googleapis.com. No editor, no seu clique, ela relê os blocos que o WME acabou de exibir — mesmo endereço, sem cookies —, só em volta do clique e só para o cálculo: nada é guardado depois que a varinha é desligada, e só o contorno que você aceita entra no mapa.</p><p><b>Verificação de versão</b>: ao iniciar, o script lê <code>version-min.json</code> no seu repositório do GitHub (raw.githubusercontent.com) — uma versão retirada ou alterada não inicia; uma vez por dia lê a versão publicada no GreasyFork (update.greasyfork.org). Essas requisições não enviam nada além da própria requisição. Para uma versão não publicada, seu nome de usuário (lido no WME, ou no Waze Discuss, mesmo site) é comparado só no seu computador.</p><p>Nada mais sai do navegador. Créditos: WASD42, o fork de mapomatic e iD (seção seguinte).</p>',
+            hSrcB: '<p><b>Imagens</b>: a varinha lê a imagem de satélite exibida pelo WME (fornecida pelo Google através do WME), incluindo as camadas de imagens extras que você ativou no WME (Pléiades, WorldView…), sobrepostas como na tela; os blocos delas vêm de earthengine.googleapis.com. No editor, no seu clique, ela relê os blocos que o WME acabou de exibir — mesmo endereço, sem cookies —, só em volta do clique e só para o cálculo: nada é guardado depois que a varinha é desligada, e só o contorno que você aceita entra no mapa.</p><p><b>Verificação de versão</b>: ao iniciar, o script lê <code>version-min.json</code> no seu repositório do GitHub (raw.githubusercontent.com) — uma versão retirada para; uma não publicada ou alterada funciona sob um aviso vermelho; uma vez por dia lê a versão publicada no GreasyFork (update.greasyfork.org). Essas requisições não enviam nada além da própria requisição. Para poupar os testadores desse aviso, seu nome de usuário do WME é comparado com a lista deles só no seu computador.</p><p>Nada mais sai do navegador. Créditos: WASD42, o fork de mapomatic e iD (seção seguinte).</p>',
             remTitle: 'Você continua responsável pelas suas edições',
-            remBody: '<p>O WME Magic Wand <b>propõe</b>: ele nunca salva nada sozinho.</p><p>Cada contorno, clone ou mudança de forma chega ao WME como uma edição pendente. Confira no mapa e depois salve ou desfaça no WME.</p><p>O que você salva é a sua edição, como se a tivesse feito à mão.</p>',
+            remBody: '<p>O WME MagicWand <b>propõe</b>: ele nunca salva nada sozinho.</p><p>Cada contorno, clone ou mudança de forma chega ao WME como uma edição pendente. Confira no mapa e depois salve ou desfaça no WME.</p><p>O que você salva é a sua edição, como se a tivesse feito à mão.</p>',
             remNote: 'Este lembrete aparece uma vez por navegador; você pode revê\u2011lo na aba do script.',
             remOk: 'Entendi',
             remLink: 'Rever o lembrete de responsabilidade',
@@ -1318,6 +1386,9 @@
             cutApart: 'A zona traçada não se sobrepõe a este local: nada foi alterado.',
             cutInside: 'A zona traçada está inteiramente dentro do local: um local não pode ter um buraco, nada foi alterado.',
             cutEmpty: 'Não sobraria nada do local: nada foi alterado.',
+            cutConfT: 'Eliminar os outros pedaços?',
+            cutConfB: (n, a) => '<p>Retirar esta zona corta o local em vários pedaços. Só o maior é mantido: ' + (n > 1 ? 'outros ' + n + ' pedaços' : 'outro pedaço') + ' (' + a + ' no total) ' + (n > 1 ? 'seriam eliminados' : 'seria eliminado') + ' do local.</p><p>Anular no WME (Ctrl+Z) recupera-os enquanto nada for guardado.</p>',
+            cutConfOk: 'Retirar mesmo assim',
             btnUndoAdd: 'Anular a última adição',
             kBack: 'Retrocesso',
             lblOnSel: 'Na seleção',
@@ -1329,23 +1400,30 @@
             batchRefused: n => n + ' recusados pelo WME',
             batchQuota: (n, h) => n + ' não tratados: limite por hora atingido, retoma às ' + h,
             quotaFull: h => 'Limite por hora das edições do script atingido: retoma às ' + h + '.',
-            hReplB: '<p>Se um local do tipo área estiver selecionado no momento do clique, a janela propõe também <b>Substituir o contorno</b> desse local pelo traçado. É um botão secundário: <kbd>Enter</kbd> continua a criar um local novo.</p><p><kbd>Alt</kbd> + clique com a janela aberta <b>acrescenta</b> uma zona ao contorno (o que a tolerância deixou de fora ou o que estava fora do ecrã); a tolerância ajusta então o último clique. <b>Anular a última adição</b> (ou <kbd>Retrocesso</kbd>) anula o último <kbd>Alt</kbd> + clique, um de cada vez. Se um local do tipo área estava selecionado antes do clique, <b>Ampliar</b> junta a zona traçada ao contorno desse local, se se tocarem ou sobrepuserem. O contorno unido é retraçado com a precisão da varinha. <b>Retirar esta zona</b> faz o contrário: o local perde o que tem em comum com a zona traçada. Por exemplo, desenhe o mar de forma aproximada sobre a terra e clique na terra: a costa segue a imagem e os outros lados ficam direitos. Nada muda se a zona estiver inteiramente dentro do local (um local não pode ter um buraco).</p>',
+            hReplB: '<p>Se um local do tipo área estiver selecionado no momento do clique, a janela propõe também <b>Substituir o contorno</b> desse local pelo traçado. É um botão secundário: <kbd>Enter</kbd> continua a criar um local novo.</p><p><kbd>Alt</kbd> + clique com a janela aberta <b>acrescenta</b> uma zona ao contorno (o que a tolerância deixou de fora ou o que estava fora do ecrã); a tolerância ajusta então o último clique. <b>Anular a última adição</b> (ou <kbd>Retrocesso</kbd>) anula o último <kbd>Alt</kbd> + clique, um de cada vez. Se um local do tipo área estava selecionado antes do clique, <b>Ampliar</b> junta a zona traçada ao contorno desse local, se se tocarem ou sobrepuserem. O contorno unido é retraçado com a precisão da varinha. <b>Retirar esta zona</b> faz o contrário: o local perde o que tem em comum com a zona traçada. Por exemplo, desenhe o mar de forma aproximada sobre a terra e clique na terra: a costa segue a imagem e os outros lados ficam direitos. Nada muda se a zona estiver inteiramente dentro do local (um local não pode ter um buraco).</p><p><b>Para retirar uma zona de um local</b>: selecione o local do tipo área, ligue a varinha e clique dentro da zona a retirar; a janela propõe então <b>Retirar esta zona</b>. Se o local ficar cortado em pedaços, só o maior é mantido, e o script pede confirmação antes de eliminar pedaços de tamanho considerável.</p>',
             hAvoidT: 'Evitar os locais vizinhos',
             hAvoidB: '<p>Com <b>Evitar os locais da mesma categoria</b> (ligado por omissão), a zona traçada para nos locais do tipo área da categoria escolhida: deixa de se sobrepor a uma floresta ou a um lago já cartografado. Se um local cortar a zona em duas, só a parte clicada é mantida. Um clique dentro de um desses locais não traça nada.</p><p>A <b>sobreposição tolerada</b> (de 0 a 300 m, 50 por omissão) deixa a zona avançar um pouco sobre o vizinho, para um limite comum limpo, mas nunca mais do que metade da sua profundidade: um local pequeno nunca é coberto por inteiro. Um local totalmente rodeado pela zona (uma clareira no meio de uma floresta) não pode ser evitado, pois um local do Waze não pode ter buracos: a janela assinala-o.</p><p>Com <kbd>Alt</kbd> + clique, a mesma regra vale para cada zona acrescentada; um clique dentro da zona já traçada não acrescenta nada. O local escolhido antes do clique não é evitado (Substituir, Ampliar).</p>',
             hLotB: '<p>Com vários locais selecionados, Clonar, Esquadriar e Simplificar aplicam-se a cada um (botões «Na seleção» acima, ou os atalhos), com um resumo no fim. Cada local alterado conta no limite por hora (secção abaixo). Rodar e Redimensionar tratam um local de cada vez. Estas ferramentas aplicam-se só a locais.</p>',
             quotaLeft: (r, m) => 'Edições do script nesta hora: restam ' + r + ' de ' + m,
             quotaShort: (r, m) => r + '/' + m,
             quotaTip: 'Hora móvel, todas as ferramentas do script juntas. Uma edição = um local alterado entre duas gravações; reservada ao ser escrita, contada ao gravar.',
-            quotaBlocked: 'O contador de edições foi alterado: as edições do script ficam bloqueadas durante uma hora.',
+            quotaBlocked: 'Esta versão foi retirada: as edições do script ficam bloqueadas até ser atualizado.',
+            vmRetiree: (n, v, m) => n + ' v' + v + ' foi retirada: há uma versão corrigida publicada (v' + m + ' ou mais recente). O script fica parado até ser atualizado (Tampermonkey ▸ Procurar atualizações).',
+            vmModifiee: (n, v) => n + ' v' + v + ' não corresponde ao código publicado (cópia modificada ou danificada). Funciona na mesma, mas ninguém reviu esta cópia: reinstale-o a partir da página oficial, a menos que o tenha alterado.',
+            vmInconnue: (n, v) => n + ' v' + v + ' não é uma versão publicada. Funciona na mesma, mas ninguém a reviu: instale a versão oficial, a menos que a esteja a testar.',
+            vmMaj: 'Atualizar',
+            vmPage: 'Página oficial',
+            vmMasquer: 'Ocultar até ao próximo carregamento',
+            vmFermer: 'Fechar',
             cloneNoRoom: 'Não há espaço livre ao lado deste local: nada foi clonado (a cópia teria coberto um local).',
             cloneUnknown: 'Não foi possível ler os locais: nada foi clonado (verificação de duplicados impossível).',
             batchNoRoom: n => n + ' não clonados: não há espaço livre ao lado do original',
             hQuotaT: 'Limite por hora',
             hQuotaB: (e, m) => '<p>No máximo <b>' + m + ' edições do script por hora móvel</b> e por editor (doutrina de scripts de França), seja qual for a ferramenta: local criado com a varinha, contorno substituído, Clonar, Esquadriar, Simplificar, Rodar, Redimensionar, num local ou num lote. O que resta é apresentado neste separador, na janela da varinha e na barra de ferramentas. Nenhuma definição o aumenta.</p><p>Uma edição = um local alterado entre duas gravações, como o WME grava: vários passos no mesmo local (setas de Rodar, um clone e as suas categorias) contam uma vez. Uma edição é reservada quando o script a escreve e contada ao gravar; sair da página sem gravar devolve as reservas; uma edição anulada com Ctrl+Z continua reservada até ao fim da sua hora.</p>',
             hSrcT: 'Fontes e dados',
-            hSrcB: '<p><b>Imagens</b>: a varinha lê a imagem de satélite apresentada pelo WME (fornecida pela Google através do WME), incluindo as camadas de imagens adicionais que ativou no WME (Pléiades, WorldView…), sobrepostas como no ecrã; os mosaicos delas vêm de earthengine.googleapis.com. No editor, ao seu clique, volta a ler os mosaicos que o WME acabou de apresentar — mesmo endereço, sem cookies —, só à volta do clique e só para o cálculo: nada é guardado depois de a varinha ser desligada, e só o contorno que aceita entra no mapa.</p><p><b>Verificação de versão</b>: ao arrancar, o script lê <code>version-min.json</code> no seu repositório do GitHub (raw.githubusercontent.com) — uma versão retirada ou alterada não arranca; uma vez por dia lê a versão publicada no GreasyFork (update.greasyfork.org). Estes pedidos não enviam nada além do próprio pedido. Para uma versão não publicada, o seu nome de utilizador (lido no WME, ou no Waze Discuss, mesmo site) é comparado apenas no seu computador.</p><p>Nada mais sai do navegador. Créditos: WASD42, o fork de mapomatic e iD (secção seguinte).</p>',
+            hSrcB: '<p><b>Imagens</b>: a varinha lê a imagem de satélite apresentada pelo WME (fornecida pela Google através do WME), incluindo as camadas de imagens adicionais que ativou no WME (Pléiades, WorldView…), sobrepostas como no ecrã; os mosaicos delas vêm de earthengine.googleapis.com. No editor, ao seu clique, volta a ler os mosaicos que o WME acabou de apresentar — mesmo endereço, sem cookies —, só à volta do clique e só para o cálculo: nada é guardado depois de a varinha ser desligada, e só o contorno que aceita entra no mapa.</p><p><b>Verificação de versão</b>: ao arrancar, o script lê <code>version-min.json</code> no seu repositório do GitHub (raw.githubusercontent.com) — uma versão retirada para; uma não publicada ou alterada funciona sob um aviso vermelho; uma vez por dia lê a versão publicada no GreasyFork (update.greasyfork.org). Estes pedidos não enviam nada além do próprio pedido. Para poupar os testadores a esse aviso, o seu nome de utilizador do WME é comparado com a lista deles apenas no seu computador.</p><p>Nada mais sai do navegador. Créditos: WASD42, o fork de mapomatic e iD (secção seguinte).</p>',
             remTitle: 'Continua responsável pelas suas edições',
-            remBody: '<p>O WME Magic Wand <b>propõe</b>: nunca guarda nada sozinho.</p><p>Cada contorno, clone ou alteração de forma chega ao WME como uma edição pendente. Verifique\u2011a no mapa e depois guarde\u2011a ou anule\u2011a no WME.</p><p>O que guarda é a sua edição, como se a tivesse feito à mão.</p>',
+            remBody: '<p>O WME MagicWand <b>propõe</b>: nunca guarda nada sozinho.</p><p>Cada contorno, clone ou alteração de forma chega ao WME como uma edição pendente. Verifique\u2011a no mapa e depois guarde\u2011a ou anule\u2011a no WME.</p><p>O que guarda é a sua edição, como se a tivesse feito à mão.</p>',
             remNote: 'Este lembrete aparece uma vez por navegador; pode voltar a vê\u2011lo no separador do script.',
             remOk: 'Compreendi',
             remLink: 'Rever o lembrete de responsabilidade',
@@ -1485,6 +1563,9 @@
             cutApart: 'האזור שסומן לא חופף למקום הזה: שום דבר לא שונה.',
             cutInside: 'האזור שסומן נמצא כולו בתוך המקום: למקום לא יכול להיות חור, שום דבר לא שונה.',
             cutEmpty: 'לא היה נשאר כלום מהמקום: שום דבר לא שונה.',
+            cutConfT: 'למחוק את החלקים האחרים?',
+            cutConfB: (n, a) => '<p>הסרת האזור הזה חותכת את המקום לכמה חלקים. רק הגדול ביותר נשמר: ' + (n > 1 ? n + ' חלקים אחרים' : 'חלק אחר אחד') + ' (<bdi>' + a + '</bdi> בסך הכול) ' + (n > 1 ? 'יימחקו' : 'יימחק') + ' מהמקום.</p><p>ביטול ב\u2011WME (<bdi>Ctrl+Z</bdi>) מחזיר אותם כל עוד לא נשמר דבר.</p>',
+            cutConfOk: 'להסיר בכל זאת',
             btnUndoAdd: 'ביטול התוספת האחרונה',
             kBack: 'Backspace',
             lblOnSel: 'על הבחירה',
@@ -1496,23 +1577,30 @@
             batchRefused: n => n + ' נדחו על ידי WME',
             batchQuota: (n, h) => n + ' לא טופלו: הגעתם למגבלה השעתית, ממשיכים ב-' + h,
             quotaFull: h => 'הגעתם למגבלה השעתית של עריכות הסקריפט: ממשיכים ב-' + h + '.',
-            hReplB: '<p>אם בזמן הלחיצה נבחר מקום אחד מסוג שטח, החלון מציע גם <b>להחליף את קו המתאר</b> של המקום בקו שסומן. זה כפתור משני: <kbd>Enter</kbd> עדיין יוצר מקום חדש.</p><p><kbd>Alt</kbd> + לחיצה כשהחלון פתוח <b>מוסיפה</b> אזור לקו המתאר (מה שהסבילות השאירה בחוץ, או מה שהיה מחוץ למסך); הסבילות מכוונת אז את הלחיצה האחרונה. <b>ביטול התוספת האחרונה</b> (או <kbd>Backspace</kbd>) מבטל את ה־<kbd>Alt</kbd> + לחיצה האחרונה, אחת בכל פעם. אם לפני הלחיצה נבחר מקום מסוג שטח, <b>הרחבה</b> מאחדת את האזור שסומן עם קו המתאר של המקום, אם הם נוגעים או חופפים. קו המתאר המאוחד משורטט מחדש בדיוק של שרביט הקסם. <b>הסרת האזור</b> עושה את ההפך: המקום מאבד את מה שמשותף לו עם האזור שסומן. למשל, ציירו את הים בערך מעל היבשה ואז לחצו על היבשה: קו החוף עוקב אחרי התמונה, ושאר הצלעות נשארות ישרות. דבר לא משתנה אם האזור כולו בתוך המקום (למקום לא יכול להיות חור).</p>',
+            hReplB: '<p>אם בזמן הלחיצה נבחר מקום אחד מסוג שטח, החלון מציע גם <b>להחליף את קו המתאר</b> של המקום בקו שסומן. זה כפתור משני: <kbd>Enter</kbd> עדיין יוצר מקום חדש.</p><p><kbd>Alt</kbd> + לחיצה כשהחלון פתוח <b>מוסיפה</b> אזור לקו המתאר (מה שהסבילות השאירה בחוץ, או מה שהיה מחוץ למסך); הסבילות מכוונת אז את הלחיצה האחרונה. <b>ביטול התוספת האחרונה</b> (או <kbd>Backspace</kbd>) מבטל את ה־<kbd>Alt</kbd> + לחיצה האחרונה, אחת בכל פעם. אם לפני הלחיצה נבחר מקום מסוג שטח, <b>הרחבה</b> מאחדת את האזור שסומן עם קו המתאר של המקום, אם הם נוגעים או חופפים. קו המתאר המאוחד משורטט מחדש בדיוק של שרביט הקסם. <b>הסרת האזור</b> עושה את ההפך: המקום מאבד את מה שמשותף לו עם האזור שסומן. למשל, ציירו את הים בערך מעל היבשה ואז לחצו על היבשה: קו החוף עוקב אחרי התמונה, ושאר הצלעות נשארות ישרות. דבר לא משתנה אם האזור כולו בתוך המקום (למקום לא יכול להיות חור).</p><p><b>כדי להסיר אזור ממקום</b>: בחרו את המקום מסוג שטח, הפעילו את השרביט, ואז לחצו בתוך האזור שיש להסיר; החלון יציע אז את <b>הסרת האזור הזה</b>. אם המקום נחתך לחלקים, רק הגדול ביותר נשמר, והסקריפט מבקש אישור לפני מחיקת חלקים בגודל ניכר.</p>',
             hAvoidT: 'הימנעות ממקומות שכנים',
             hAvoidB: '<p>עם <b>להימנע ממקומות באותה קטגוריה</b> (מופעל כברירת מחדל), האזור המסומן נעצר במקומות מסוג שטח בקטגוריה שנבחרה: הוא כבר לא מונח מעל יער או אגם שכבר מופו. אם מקום חוצה את האזור לשניים, נשמר רק החלק שבו לחצתם. לחיצה בתוך מקום כזה לא מסמנת דבר.</p><p><b>החפיפה המותרת</b> (0 עד 300 מ׳, 50 כברירת מחדל) מאפשרת לאזור לחרוג מעט לתוך השכן, לגבול משותף נקי, אך לעולם לא יותר ממחצית העומק שלו: מקום קטן לעולם אינו מכוסה כולו. מקום שהאזור מקיף לגמרי (קרחת יער באמצע יער) אי אפשר לעקוף, כי למקום ב־Waze לא יכול להיות חור: החלון מציין זאת.</p><p>עם <kbd>Alt</kbd> + לחיצה, אותו כלל חל על כל אזור שנוסף; לחיצה בתוך האזור שכבר סומן לא מוסיפה דבר. המקום שנבחר לפני הלחיצה אינו נמנע (החלפה, הרחבה).</p>',
             hLotB: '<p>כשנבחרו כמה מקומות, שכפול, יישור ופישוט חלים על כל אחד מהם (הכפתורים "על הבחירה" למעלה, או קיצורי המקלדת), עם סיכום בסוף. כל מקום ששונה נספר במגבלה השעתית (הסעיף למטה). סיבוב ושינוי גודל פועלים על מקום אחד בכל פעם. כלים אלה חלים על מקומות בלבד.</p>',
             quotaLeft: (r, m) => 'עריכות סקריפט בשעה זו: נותרו ' + r + ' מתוך ' + m,
             quotaShort: (r, m) => r + '/' + m,
             quotaTip: 'שעה נעה, כל כלי הסקריפט יחד. עריכה = מקום ששונה בין שתי שמירות; מוזמנת בעת הכתיבה, נספרת בעת השמירה.',
-            quotaBlocked: 'מונה העריכות שונה: עריכות הסקריפט חסומות למשך שעה.',
+            quotaBlocked: 'גרסה זו נמשכה: עריכות הסקריפט חסומות עד לעדכון הסקריפט.',
+            vmRetiree: (n, v, m) => n + ' v' + v + ' הוסרה: פורסמה גרסה מתוקנת (v' + m + ' ומעלה). הסקריפט נעצר עד שיעודכן (Tampermonkey ▸ חיפוש עדכונים).',
+            vmModifiee: (n, v) => n + ' v' + v + ' אינו תואם לקוד שפורסם (עותק ששונה או נפגם). הוא פועל בכל זאת, אך איש לא בדק עותק זה: התקינו אותו מחדש מהדף הרשמי, אלא אם שיניתם אותו בעצמכם.',
+            vmInconnue: (n, v) => n + ' v' + v + ' אינה גרסה שפורסמה. היא פועלת בכל זאת, אך איש לא בדק אותה: התקינו את הגרסה הרשמית, אלא אם אתם בודקים אותה.',
+            vmMaj: 'עדכון',
+            vmPage: 'הדף הרשמי',
+            vmMasquer: 'הסתרה עד הטעינה הבאה',
+            vmFermer: 'סגירה',
             cloneNoRoom: 'אין מקום פנוי לצד מקום זה: לא שוכפל דבר (העותק היה מכסה מקום).',
             cloneUnknown: 'לא ניתן היה לקרוא את המקומות: לא שוכפל דבר (בדיקת כפילויות אינה אפשרית).',
             batchNoRoom: n => n + ' לא שוכפלו: אין מקום פנוי לצד המקור',
             hQuotaT: 'מגבלה שעתית',
             hQuotaB: (e, m) => '<p>לכל היותר <b>' + m + ' עריכות סקריפט לשעה נעה</b> ולעורך (תורת הסקריפטים של צרפת), בכל כלי: מקום שנוצר בשרביט, קו מתאר שהוחלף, שכפול, יישור, פישוט, סיבוב, שינוי גודל, על מקום אחד או על אצווה. היתרה מוצגת בלשונית זו, בחלון השרביט ובסרגל הכלים. שום הגדרה אינה מעלה אותה.</p><p>עריכה = מקום ששונה בין שתי שמירות, כפי ש-WME שומר: כמה צעדים על אותו מקום (מקשי החצים בסיבוב, שכפול והקטגוריות שלו) נספרים פעם אחת. עריכה מוזמנת כשהסקריפט כותב אותה ונספרת בשמירה; יציאה מהדף בלי לשמור מחזירה את ההזמנות; עריכה שבוטלה ב-Ctrl+Z נשארת מוזמנת עד סוף השעה שלה.</p>',
             hSrcT: 'מקורות ונתונים',
-            hSrcB: '<p><b>צילומים</b>: השרביט קורא את תצלום הלוויין ש-WME מציג (מסופק על ידי <bdi>Google</bdi> דרך WME), כולל שכבות הצילום הנוספות שהפעלתם ב-WME (<bdi>Pléiades</bdi>, <bdi>WorldView</bdi>…), זו על גבי זו כמו על המסך; האריחים שלהן מגיעים מ-<bdi>earthengine.googleapis.com</bdi>. בתוך העורך, בלחיצה שלכם, הוא קורא שוב את האריחים ש-WME הציג זה עתה — אותה כתובת, ללא עוגיות —, רק סביב הלחיצה ורק לצורך החישוב: דבר אינו נשמר לאחר כיבוי השרביט, ורק קו המתאר שאתם מאשרים נכנס למפה.</p><p><b>בדיקת גרסה</b>: בהפעלה, הסקריפט קורא את <code>version-min.json</code> ממאגר ה-<bdi>GitHub</bdi> שלו (<bdi>raw.githubusercontent.com</bdi>) — גרסה שנמשכה או שונתה אינה מופעלת; פעם ביום הוא קורא את הגרסה שפורסמה ב-<bdi>GreasyFork</bdi> (<bdi>update.greasyfork.org</bdi>). בקשות אלה אינן שולחות דבר מלבד הבקשה עצמה. בגרסה שלא פורסמה, שם המשתמש שלכם (נקרא ב-WME, או ב-<bdi>Waze Discuss</bdi>, באותו אתר) מושווה במחשב שלכם בלבד.</p><p>דבר אחר אינו יוצא מהדפדפן. קרדיטים: <bdi>WASD42</bdi>, הפיצול של <bdi>mapomatic</bdi> ו-<bdi>iD</bdi> (הסעיף הבא).</p>',
+            hSrcB: '<p><b>צילומים</b>: השרביט קורא את תצלום הלוויין ש-WME מציג (מסופק על ידי <bdi>Google</bdi> דרך WME), כולל שכבות הצילום הנוספות שהפעלתם ב-WME (<bdi>Pléiades</bdi>, <bdi>WorldView</bdi>…), זו על גבי זו כמו על המסך; האריחים שלהן מגיעים מ-<bdi>earthengine.googleapis.com</bdi>. בתוך העורך, בלחיצה שלכם, הוא קורא שוב את האריחים ש-WME הציג זה עתה — אותה כתובת, ללא עוגיות —, רק סביב הלחיצה ורק לצורך החישוב: דבר אינו נשמר לאחר כיבוי השרביט, ורק קו המתאר שאתם מאשרים נכנס למפה.</p><p><b>בדיקת גרסה</b>: בהפעלה, הסקריפט קורא את <code>version-min.json</code> ממאגר ה-<bdi>GitHub</bdi> שלו (<bdi>raw.githubusercontent.com</bdi>) — גרסה שנמשכה נעצרת, וגרסה שלא פורסמה או ששונתה פועלת תחת באנר אזהרה אדום; פעם ביום הוא קורא את הגרסה שפורסמה ב-<bdi>GreasyFork</bdi> (<bdi>update.greasyfork.org</bdi>). בקשות אלה אינן שולחות דבר מלבד הבקשה עצמה. כדי לחסוך את הבאנר הזה מהבודקים, שם המשתמש שלכם ב-WME מושווה לרשימה שלהם במחשב שלכם בלבד.</p><p>דבר אחר אינו יוצא מהדפדפן. קרדיטים: <bdi>WASD42</bdi>, הפיצול של <bdi>mapomatic</bdi> ו-<bdi>iD</bdi> (הסעיף הבא).</p>',
             remTitle: 'האחריות על העריכות נשארת שלכם',
-            remBody: '<p><bdi>WME Magic Wand</bdi> <b>מציע</b>: הוא לעולם אינו שומר דבר בעצמו.</p><p>כל קו מתאר, שכפול או שינוי צורה מגיע ל\u2011WME כעריכה ממתינה. בדקו אותה על המפה, ואז שמרו אותה או בטלו אותה ב\u2011WME.</p><p>מה שאתם שומרים הוא העריכה שלכם, כאילו עשיתם אותה ביד.</p>',
+            remBody: '<p><bdi>WME MagicWand</bdi> <b>מציע</b>: הוא לעולם אינו שומר דבר בעצמו.</p><p>כל קו מתאר, שכפול או שינוי צורה מגיע ל\u2011WME כעריכה ממתינה. בדקו אותה על המפה, ואז שמרו אותה או בטלו אותה ב\u2011WME.</p><p>מה שאתם שומרים הוא העריכה שלכם, כאילו עשיתם אותה ביד.</p>',
             remNote: 'תזכורת זו מוצגת פעם אחת בכל דפדפן; אפשר לראות אותה שוב מלשונית הסקריפט.',
             remOk: 'הבנתי',
             remLink: 'הצגה חוזרת של תזכורת האחריות',
@@ -2281,7 +2369,9 @@
     }
 
     function basculerBaguette(etat) {
-        baguetteActive = typeof etat === 'boolean' ? etat : !baguetteActive;
+        const voulu = typeof etat === 'boolean' ? etat : !baguetteActive;
+        if (voulu && versionRetiree) { toast(t('quotaBlocked'), true); return; }
+        baguetteActive = voulu;
         if (!baguetteActive) { fermerApercu(); libererImagerie(); }
         if (baguetteActive && modeForme) finirModeForme();
         majEtatBaguette();
@@ -2514,7 +2604,7 @@
     // (pixels de l'imagerie, cases × 2 au-delà de MAX_PX_UNION) ; les côtés droits du lieu sont donc
     // retracés à la finesse de la baguette puis simplifiés (ils restent droits à ± une case).
     // Seul le plus grand morceau restant est gardé (seul un bord EXTÉRIEUR peut être écrit).
-    // Rend { anneau, n, aire, relache, k, morceaux }, { apart: true } (rien en commun),
+    // Rend { anneau, n, aire, relache, k, morceaux, miettes, jete }, { apart: true } (rien en commun),
     // { inside: true } (la zone est entièrement DANS le lieu : il faudrait un trou), { vide: true }
     // (rien ne reste), { complexe: true } ou null.
     function soustraireAnneaux(anneauLieu, anneauRetire, z, T, tol) {
@@ -2591,6 +2681,8 @@
         // Essai réel (Carnon, 20/11/2026) : retirer une plage laissait 11 « morceaux », presque tous des
         // miettes de sable ou d'eau claire. Seuls comptent pour le message ceux d'au moins 5 % du plus grand.
         const notables = tailles.filter(n => n >= tailleMax * 0.05).length;
+        // Aire jetée (m²) : les cases des morceaux non gardés, à la mesure du lieu (son aire ÷ ses cases).
+        const jete = avant ? (tailles.reduce((a, n) => a + n, 0) - tailleMax) * aireM2(anneauLieu) / avant : 0;
         if (morceaux > 1) for (let i = 0; i < W * H; i++) if (m[i] && lab[i] !== meilleur) m[i] = 0;
         const brut = tracerContour(m, W, H);
         if (brut.length < 3) return { vide: true };
@@ -2603,7 +2695,7 @@
         const garde = garderSommetsOrigine(tracePx, pl, pr, 1.5 * k + 1);
         const final = garde && garde.length >= 3 && anneauValide(garde) ? garde : tracePx;
         const anneau = final.map(([x, y]) => [pxVersLon(x, z, T), pxVersLat(y, z, T)]);
-        return { anneau, n: anneau.length, aire: aireM2(anneau), relache: pts.tol > tolCase * 1.05, k, morceaux: notables, miettes: morceaux - notables, retire: commun / avant, origine: final === garde };
+        return { anneau, n: anneau.length, aire: aireM2(anneau), relache: pts.tol > tolCase * 1.05, k, morceaux: notables, miettes: morceaux - notables, jete, retire: commun / avant, origine: final === garde };
     }
 
     // Dans le contour retracé (trace), les suites de sommets qui longent le bord d'origine du lieu (à moins
@@ -3583,19 +3675,19 @@
     function quotaPermet(vid) {
         if (peutEcrire(vid, Date.now())) return true;
         const e = etatQuota(Date.now());
-        toast(e.altere ? t('quotaBlocked') : t('quotaFull', heureLocale(e.libre)), true);
+        toast(e.bloque ? t('quotaBlocked') : t('quotaFull', heureLocale(e.libre)), true);
         majQuota();
         return false;
     }
     // Le reste du plafond, affiché en permanence : onglet, fenêtre de la baguette, barre des outils.
     function texteQuota(court) {
         const e = etatQuota(Date.now());
-        if (e.altere) return court ? '0/' + nombre(e.max, 0) : t('quotaBlocked');
+        if (e.bloque) return court ? '0/' + nombre(e.max, 0) : t('quotaBlocked');
         return t(court ? 'quotaShort' : 'quotaLeft', nombre(e.reste, 0), nombre(e.max, 0));
     }
     function majQuota() {
         const e = etatQuota(Date.now());
-        const bas = e.altere || e.reste <= Math.ceil(e.max / 10);
+        const bas = e.bloque || e.reste <= Math.ceil(e.max / 10);
         for (const el of document.querySelectorAll('[data-wmw-quota]')) {
             const txt = texteQuota(el.getAttribute('data-wmw-quota') === 'court');
             if (el.textContent !== txt) el.textContent = txt;
@@ -3752,12 +3844,20 @@
             if (u.inside) { toast(t('cutInside'), true); return; }
             if (u.vide) { toast(t('cutEmpty'), true); return; }
             if (u.complexe) { toast(t('tooComplex'), true); return; }
+            // Des morceaux d'une taille notable seraient supprimés : l'éditeur confirme d'abord.
+            if (u.jete > SEUIL_CONFIRMER_RETRAIT_M2 && !await confirmerRetrait(u)) return;
             if (await ecrireGeometrie(v, [fermer(u.anneau)])) {
                 fermerApercu();
                 try { await sdk.Editing.setSelection({ selection: { ids: [String(v.id)], objectType: 'venue' } }); } catch (e) { log('sélection : ' + e.message); }
                 toast(t(u.morceaux > 1 ? 'cutPieces' : 'cutDone'));
             }
         } finally { creationEnCours = false; }
+    }
+
+    // La bulle de confirmation de Retirer : true si l'éditeur confirme, false sinon (Annuler, ✕, Échap).
+    function confirmerRetrait(u) {
+        const n = Math.max(1, (u.morceaux || 0) + (u.miettes || 0) - 1);
+        return new Promise(fin => afficherBulle({ titre: t('cutConfT'), corps: t('cutConfB', n, escHtml(texteAire(u.jete))), ok: t('cutConfOk') }, fin));
     }
 
     // =====================================================================
@@ -3967,7 +4067,7 @@
         try {
             await lireQuotaUser();
             const e0 = etatQuota(Date.now());
-            if (e0.altere || e0.reste <= 0) { toast(e0.altere ? t('quotaBlocked') : t('quotaFull', heureLocale(e0.libre)), true); return; }
+            if (e0.bloque || e0.reste <= 0) { toast(e0.bloque ? t('quotaBlocked') : t('quotaFull', heureLocale(e0.libre)), true); return; }
             // Le clonage lit les lieux une fois : illisibles, rien n'est cloné (pas de doublon à l'aveugle).
             const ctx = {};
             if (q === 'clone') { ctx.lieux = await lireLieux(); if (!ctx.lieux) { toast(t('cloneUnknown'), true); return; } }
@@ -3999,62 +4099,71 @@
     const heureLocale = ms => Number.isFinite(ms) ? new Date(ms).toLocaleTimeString(_lang, { hour: '2-digit', minute: '2-digit' }) : '—';
 
     // ==== banc:quota ====
-    /* ⭐⭐⭐ LE PLAFOND DE LA DOCTRINE FRANCE DES SCRIPTS : au plus le plafond d'éditions scriptées par
-       heure GLISSANTE et PAR ÉDITEUR, TOUTES les écritures du script comprises (création à la baguette,
-       Remplacer le contour, Agrandir, Cloner, D'équerre, Simplifier sur un lieu ou en lot, Pivoter, Redimensionner).
+    /* LE PLAFOND HORAIRE : au plus PLAFOND_EDITIONS éditions scriptées par heure GLISSANTE et PAR ÉDITEUR,
+       TOUTES les écritures du script comprises (création à la baguette, Remplacer le contour, Agrandir,
+       Retirer, Cloner, D'équerre, Simplifier sur un lieu ou en lot, Pivoter, Redimensionner). Il vient de la
+       doctrine France des scripts ; aucun réglage ne le relève.
        Compté comme WME BAN Coverage : une édition est RÉSERVÉE quand le script écrit (jamais plus que le
        plafond en attente), puis COMPTÉE à l'enregistrement réussi. L'unité est le lieu modifié entre deux
        enregistrements, comme dans l'enregistrement de WME : plusieurs écritures du script sur le même lieu
        avant d'enregistrer (pas de flèche de Pivoter, clone puis ses catégories, Simplifier après
        Remplacer) n'en font qu'une. Page quittée sans enregistrer : ses réservations sont rendues (ses
        modifications sont perdues). Une écriture annulée (Ctrl+Z) reste réservée jusqu'à la fin de son heure.
-       Entrée : { t: heure, v: lieu, e: 0 réservée | 1 enregistrée, p: page }.
-       ⛔ AUCUN RÉGLAGE NE LE RELÈVE. */
-    const _px = s => { let x = 0x811c9dc5;
-        for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0; }
-        return x >>> 0; };
-    const _pm = 0x1f4, _pf = 0x36ee80;
-    const _pk = [0x1f4, 0x36ee80];
-    const _ps = 0x4d1c3d5;
-    const _pq = 0x4e72ca1;
-    const _ph = x => (x && typeof x === 'object' && typeof x.t === 'number' ? x.t : NaN);
+       Entrée de la liste : { t: heure (ms), v: id du lieu, e: 0 réservée | 1 enregistrée, p: id de la page }.
+       La liste est rangée dans localStorage, sous une clé propre au pseudo, brouillée et scellée (voir
+       encoderQuota) : une copie retouchée à la main remplit le plafond pour une heure au lieu de le vider.
+       Ce n'est pas une protection forte (effacer la clé la remet à zéro) ; le format est celui des 0.12.x,
+       pour qu'une liste déjà rangée reste lisible. */
+    const PLAFOND_EDITIONS = 500;              // éditions scriptées par heure glissante
+    const FENETRE_PLAFOND_MS = 60 * 60 * 1000; // une heure
+    // Hachage FNV-1a 32 bits (constantes standard de FNV) : clé de rangement et sceau de la liste.
+    const FNV_BASE = 0x811c9dc5, FNV_PREMIER = 0x01000193;
+    const fnv1a = s => {
+        let x = FNV_BASE;
+        for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, FNV_PREMIER) >>> 0; }
+        return x >>> 0;
+    };
+    // Sel du sceau. Valeur reprise telle quelle des 0.12.x : la changer ferait lire chaque liste déjà
+    // rangée comme retouchée (plafond rempli pour une heure).
+    const SEL_SCEAU = 82259105;
+    const heureEntree = x => (x && typeof x === 'object' && typeof x.t === 'number' ? x.t : NaN);
+    // Version retirée (plus ancienne que le min de version-min.json, voir controlerVersion) : plus aucune
+    // écriture ; l'état du plafond le dit (bloque) dans l'onglet, la fenêtre et la barre.
+    let versionRetiree = false;
+    // Rend { utilises, reste, max, libre } : libre = heure à laquelle une place se libère.
     function quotaLot(entrees, maintenant) {
-        const max = _pm, f = _pf;
-        const r = (entrees || []).filter(x => _ph(x) > maintenant - f).sort((a, b) => _ph(a) - _ph(b));
-        const reste = Math.max(0, max - r.length);
-        return { utilises: r.length, reste, max, libre: reste ? maintenant : _ph(r[r.length - max]) + f };
-    }
-    function _pc() {
-        const m = Date.now(), [a, f] = _pk;
-        const pl = n => Array.from({ length: n }, (_, i) => ({ t: m - i }));
-        return quotaLot(pl(a), m).reste === 0 && quotaLot(pl(a - 1), m).reste === 1
-            && quotaLot([{ t: m - f + 6e4 }], m).utilises === 1 && quotaLot([{ t: m - f - 6e4 }], m).utilises === 0
-            && ((_ps ^ a ^ f) >>> 0) === _pq;
+        const r = (entrees || []).filter(x => heureEntree(x) > maintenant - FENETRE_PLAFOND_MS).sort((a, b) => heureEntree(a) - heureEntree(b));
+        const reste = Math.max(0, PLAFOND_EDITIONS - r.length);
+        return { utilises: r.length, reste, max: PLAFOND_EDITIONS, libre: reste ? maintenant : heureEntree(r[r.length - PLAFOND_EDITIONS]) + FENETRE_PLAFOND_MS };
     }
     // Identifiant de CETTE page : ses réservations lui appartiennent (rendues si elle part sans enregistrer).
-    const _qs = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const ID_PAGE = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     let _quotaUser = '?', _quotaMem = null;
     async function lireQuotaUser() {
         try { const u = await sdk.State.getUserInfo(); if (u && u.userName) _quotaUser = String(u.userName); } catch (e) { }
     }
-    const _qn = () => 'wmw.q.' + _px('q|' + _quotaUser).toString(36);
-    const _qk = () => { let x = _px('k|' + _quotaUser) || 1;
-        return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x & 255; }; };
-    const _qt = b => _px(_quotaUser + '|' + b + '|' + _pq).toString(36);
-    function _qf(l) {
-        const j = new TextEncoder().encode(JSON.stringify(l)), k = _qk();
+    const cleQuota = () => 'wmw.q.' + fnv1a('q|' + _quotaUser).toString(36);
+    // Suite d'octets (xorshift 32 bits, graine tirée du pseudo) qui brouille la liste rangée.
+    const fluxBrouillage = () => {
+        let x = fnv1a('k|' + _quotaUser) || 1;
+        return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x & 255; };
+    };
+    const sceau = b => fnv1a(_quotaUser + '|' + b + '|' + SEL_SCEAU).toString(36);
+    // Rangement : « p1.<sceau>.<base64 du JSON brouillé> ».
+    function encoderQuota(l) {
+        const j = new TextEncoder().encode(JSON.stringify(l)), k = fluxBrouillage();
         let o = '';
         for (let i = 0; i < j.length; i++) o += String.fromCharCode(j[i] ^ k());
         const b = btoa(o);
-        return 'p1.' + _qt(b) + '.' + b;
+        return 'p1.' + sceau(b) + '.' + b;
     }
     // null : copie absente ; false : copie retouchée ou illisible ; sinon la liste.
-    function _qo(v) {
+    function decoderQuota(v) {
         if (v == null || v === '') return null;
         const m = /^p1\.([0-9a-z]+)\.([A-Za-z0-9+/=]*)$/.exec(String(v));
-        if (!m || _qt(m[2]) !== m[1]) return false;
+        if (!m || sceau(m[2]) !== m[1]) return false;
         try {
-            const o = atob(m[2]), k = _qk(), j = new Uint8Array(o.length);
+            const o = atob(m[2]), k = fluxBrouillage(), j = new Uint8Array(o.length);
             for (let i = 0; i < o.length; i++) j[i] = o.charCodeAt(i) ^ k();
             const l = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(j));
             return Array.isArray(l) ? l : false;
@@ -4062,7 +4171,7 @@
     }
     // Réunion des copies (mémoire de la page, localStorage). Une même entrée vue réservée ici et
     // enregistrée là est gardée enregistrée.
-    function _qu(listes) {
+    function reunirQuotas(listes) {
         const vus = new Map();
         for (const l of listes) for (const x of l || []) {
             if (!x || typeof x !== 'object' || typeof x.t !== 'number') continue;
@@ -4074,50 +4183,51 @@
     // La mémoire de la page ne garde que SES entrées : les réservations qu'une autre page a rendues en
     // partant ne reviennent pas par elle.
     function ecrireQuota(l) {
-        const garde = l.filter(x => _ph(x) > Date.now() - _pf);
-        _quotaMem = garde.filter(x => x.p === _qs);
-        try { localStorage.setItem(_qn(), _qf(garde)); } catch (e) { /* la mémoire de la page tient */ }
+        const garde = l.filter(x => heureEntree(x) > Date.now() - FENETRE_PLAFOND_MS);
+        _quotaMem = garde.filter(x => x.p === ID_PAGE);
+        try { localStorage.setItem(cleQuota(), encoderQuota(garde)); } catch (e) { /* la mémoire de la page tient */ }
     }
     function lireQuota() {
         let v = null;
-        try { v = localStorage.getItem(_qn()); } catch (e) { /* mémoire seule */ }
-        const lu = _qo(v), listes = [_quotaMem || []];
+        try { v = localStorage.getItem(cleQuota()); } catch (e) { /* mémoire seule */ }
+        const lu = decoderQuota(v), listes = [_quotaMem || []];
         if (lu) listes.push(lu);
-        let l = _qu(listes);
+        let l = reunirQuotas(listes);
+        // Copie retouchée : le plafond est rempli pour une heure (il ne se vide pas).
         if (lu === false) {
             const m = Date.now();
-            l = l.concat(Array.from({ length: _pm }, (_, i) => ({ t: m + i / 1e3, v: '', e: 1, p: _qs })));
+            l = l.concat(Array.from({ length: PLAFOND_EDITIONS }, (_, i) => ({ t: m + i / 1e3, v: '', e: 1, p: ID_PAGE })));
             ecrireQuota(l);
         }
         return l;
     }
     function etatQuota(maintenant) {
-        if (!_pc()) return { altere: true, utilises: 0, reste: 0, max: _pm, libre: Infinity };
+        if (versionRetiree) return { bloque: true, utilises: 0, reste: 0, max: PLAFOND_EDITIONS, libre: Infinity };
         return quotaLot(lireQuota(), maintenant);
     }
-    const _qr = (l, vid) => vid != null && l.some(x => x.e !== 1 && x.p === _qs && x.v === String(vid));
+    const dejaReserve = (l, vid) => vid != null && l.some(x => x.e !== 1 && x.p === ID_PAGE && x.v === String(vid));
     // Le plafond laisse-t-il écrire sur ce lieu ? (vid null : un lieu à créer.) Un lieu déjà réservé par
     // cette page depuis le dernier enregistrement passe toujours : l'écriture ne coûte rien de plus.
     function peutEcrire(vid, maintenant) {
-        if (!_pc()) return false;
+        if (versionRetiree) return false;
         const l = lireQuota();
-        return _qr(l, vid) || quotaLot(l, maintenant).reste > 0;
+        return dejaReserve(l, vid) || quotaLot(l, maintenant).reste > 0;
     }
     function compterEdition(vid, maintenant) {
         const l = lireQuota();
-        if (_qr(l, vid)) return;
-        ecrireQuota(l.concat([{ t: maintenant, v: String(vid), e: 0, p: _qs }]));
+        if (dejaReserve(l, vid)) return;
+        ecrireQuota(l.concat([{ t: maintenant, v: String(vid), e: 0, p: ID_PAGE }]));
     }
     // Enregistrement réussi : les réservations de la page deviennent des éditions comptées.
     function confirmerEditions() {
         const l = lireQuota();
-        if (!l.some(x => x.p === _qs && x.e !== 1)) return;
-        ecrireQuota(l.map(x => x.p === _qs && x.e !== 1 ? Object.assign({}, x, { e: 1 }) : x));
+        if (!l.some(x => x.p === ID_PAGE && x.e !== 1)) return;
+        ecrireQuota(l.map(x => x.p === ID_PAGE && x.e !== 1 ? Object.assign({}, x, { e: 1 }) : x));
     }
     // Page quittée sans enregistrer : ses modifications sont perdues, ses réservations rendues.
     function rendreEditions() {
         const l = lireQuota();
-        if (l.some(x => x.p === _qs && x.e !== 1)) ecrireQuota(l.filter(x => !(x.p === _qs && x.e !== 1)));
+        if (l.some(x => x.p === ID_PAGE && x.e !== 1)) ecrireQuota(l.filter(x => !(x.p === ID_PAGE && x.e !== 1)));
     }
     // ==== fin banc:quota ====
 
@@ -4500,23 +4610,30 @@
         return !!b;
     }
 
-    // La bulle du rappel de responsabilité (voir banc:rappel) : modale, sur le body, au-dessus de la carte.
-    // fin(true) : « J'ai compris » ; fin(false) : ✕, « Annuler », Échap ou clic hors de la bulle.
-    // Les touches ne vont pas plus loin que la bulle : ni raccourcis de WME, ni Entrée de la baguette.
+    // La bulle du rappel de responsabilité (voir banc:rappel).
     function afficherRappel(fin) {
+        afficherBulle({ titre: t('remTitle'), corps: t('remBody') + '<p class="wmw-rp-note">' + escHtml(t('remNote')) + '</p>', ok: t('remOk') }, fin);
+    }
+
+    // Une bulle de confirmation (rappel de responsabilité, Retirer) : modale, sur le body, au-dessus de la
+    // carte. { titre, corps (HTML), ok } ; fin(true) : le bouton plein ; fin(false) : ✕, « Annuler », Échap
+    // ou clic hors de la bulle. Les touches ne vont pas plus loin que la bulle : ni raccourcis de WME, ni
+    // Entrée de la baguette. Une bulle encore ouverte est fermée « sans accepter » : son geste ne reste
+    // jamais suspendu.
+    function afficherBulle(contenu, fin) {
         const ancien = document.getElementById(RAPPEL_ID);
-        if (ancien) ancien.remove();
+        if (ancien) { if (typeof ancien.wmwFermer === 'function') ancien.wmwFermer(false); else ancien.remove(); }
         const avant = document.activeElement;
         const fond = document.createElement('div');
         fond.id = RAPPEL_ID;
         fond.dir = _lang === 'he' ? 'rtl' : 'ltr';
         fond.innerHTML =
             '<div class="wmw-rp" role="dialog" aria-modal="true" aria-labelledby="wmw-rp-t" aria-describedby="wmw-rp-c" tabindex="-1">' +
-            '<div class="wmw-rp-tete"><span class="wmw-pv-titre" id="wmw-rp-t"><span class="wmw-pv-ico">' + icone(16) + '</span>' + escHtml(t('remTitle')) + '</span>' +
+            '<div class="wmw-rp-tete"><span class="wmw-pv-titre" id="wmw-rp-t"><span class="wmw-pv-ico">' + icone(16) + '</span>' + escHtml(contenu.titre) + '</span>' +
             '<button type="button" class="wmw-pv-x" data-wmw-rp="non" title="' + escHtml(t('btnCancel')) + '" aria-label="' + escHtml(t('btnCancel')) + '">&#x2715;</button></div>' +
-            '<div class="wmw-rp-corps" id="wmw-rp-c">' + t('remBody') + '<p class="wmw-rp-note">' + escHtml(t('remNote')) + '</p></div>' +
+            '<div class="wmw-rp-corps" id="wmw-rp-c">' + contenu.corps + '</div>' +
             '<div class="wmw-rp-boutons"><button type="button" class="wmw-btn-sec" data-wmw-rp="non">' + escHtml(t('btnCancel')) + '</button>' +
-            '<button type="button" class="wmw-btn" data-wmw-rp="oui">' + escHtml(t('remOk')) + '</button></div></div>';
+            '<button type="button" class="wmw-btn" data-wmw-rp="oui">' + escHtml(contenu.ok) + '</button></div></div>';
         let fini = false;
         const fermer = ok => {
             if (fini) return;
@@ -4525,6 +4642,7 @@
             try { if (avant && avant.focus && document.contains(avant)) avant.focus(); } catch (e) { }
             fin(ok);
         };
+        fond.wmwFermer = fermer;
         fond.addEventListener('click', ev => {
             const b = ev.target.closest('[data-wmw-rp]');
             if (b) fermer(b.getAttribute('data-wmw-rp') === 'oui');
@@ -4890,7 +5008,7 @@ html:is([data-wme-studio-theme="dark"],[data-wme-studio-theme="black"]) #dsx-pan
     // <<< DSX-DOCK
 
     function poserFab() {
-        if (document.getElementById(FAB_ID)) return;
+        if (versionRetiree || document.getElementById(FAB_ID)) return;
         const c = document.querySelector('.overlay-buttons-container.top') || document.querySelector('.overlay-buttons-container');
         if (!c) { logUneFois('fab', 'colonne de boutons de la carte introuvable : bouton de la baguette non posé'); return; }
         const b = document.createElement('button');
@@ -5226,7 +5344,7 @@ html:is([data-wme-studio-theme="dark"],[data-wme-studio-theme="black"]) #${BAR_I
     ${AIDE.map((s, i) => `
     <div class="wmw-help-section">
         <button type="button" class="wmw-help-hdr${i === 0 ? ' on' : ''}" data-aide="${s.id}" aria-expanded="${i === 0}">${t(s.t)} <span aria-hidden="true">${i === 0 ? '&#x25BC;' : FLECHE()}</span></button>
-        <div class="wmw-help-body" data-corps="${s.id}"${i === 0 ? '' : ' hidden'}>${t(s.b, nombre(ECHELLE_CIE94, 1), nombre(_pm, 0))}${s.plus ? t(s.plus) : ''}</div>
+        <div class="wmw-help-body" data-corps="${s.id}"${i === 0 ? '' : ' hidden'}>${t(s.b, nombre(ECHELLE_CIE94, 1), nombre(PLAFOND_EDITIONS, 0))}${s.plus ? t(s.plus) : ''}</div>
     </div>`).join('')}
     <p class="wmw-sb-credit">&#x2728; <a href="${URL_ORIG_GF}" target="_blank" rel="noopener">${t('creditLine')}</a> &nbsp;&#xB7;&nbsp; <a href="${URL_ORIG_GH}" target="_blank" rel="noopener">${t('creditGh')}</a></p>
     <div class="wmw-sb-links">${URL_DISCUSS ? `&#x1F4AC; <a href="${URL_DISCUSS}" target="_blank" rel="noopener">${t('lnkDiscuss')}</a> &nbsp;&#xB7;&nbsp; ` : ''}${URL_GF ? `&#x1F517; <a href="${URL_GF}" target="_blank" rel="noopener">GreasyFork</a> &nbsp;&#xB7;&nbsp; ` : ''}<a href="${URL_GH}" target="_blank" rel="noopener">GitHub</a></div>
@@ -5403,7 +5521,7 @@ html:is([data-wme-studio-theme="dark"],[data-wme-studio-theme="black"]) #${BAR_I
         if (opts.guideBdTopo) planifierGuideBdTopo(1500);
         ecouter('wme-save-finished', r => { if (r && r.success) { confirmerEditions(); majQuota(); } });
         pw.addEventListener('pagehide', ev => { if (!ev.persisted) rendreEditions(); });
-        window.addEventListener('storage', ev => { if (ev.key === _qn()) majQuota(); });
+        window.addEventListener('storage', ev => { if (ev.key === cleQuota()) majQuota(); });
         setInterval(majQuota, 30000);
         // Pendant le glisser de la carte, la barre suit le lieu (une fois par image au plus).
         let suiviPrevu = false;
@@ -5470,130 +5588,128 @@ html:is([data-wme-studio-theme="dark"],[data-wme-studio-theme="black"]) #${BAR_I
     //  INIT
     // =====================================================================
 
-    // ─── VERSION MINIMALE ET INTÉGRITÉ (consignes de l'auteur, 11/10/2026, comme les autres scripts) ───
-    // Au démarrage, le script lit version-min.json dans son dépôt GitHub et ne démarre pas si sa version
-    // est retirée (plus ancienne que `min`) ou si son code ne correspond pas à la version publiée.
-    // Fichier injoignable : le script démarre (une panne de GitHub ne doit pas paralyser les éditeurs).
-    const _VM_URL = 'https://raw.githubusercontent.com/WASD42/WME-MagicWand/master/version-min.json';
-    const _VM_MAJ = URL_GF || URL_GH;
-    const _vmCmp = (a, b) => {
-        const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
-        for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d < 0 ? -1 : 1; }
-        return 0;
-    };
-    const _vmJson = () => new Promise(res => {
+    // ─── VERSION MINIMALE ET EMPREINTE ──────────────────────────────────────────────────────────────
+    // version-min.json, dans le dépôt GitHub du script :
+    //   { "min": "3.0.0", "empreintes": { "3.0.0": "<SHA-256>" }, "testers": ["pseudo WME", …] }
+    // Il est lu EN PARALLÈLE du démarrage : le script n'attend pas GitHub, et un fichier injoignable,
+    // lent ou illisible ne change rien.
+    //  - Version plus ancienne que `min` : elle est RETIRÉE (bloquant). Le script s'arrête dès la réponse
+    //    (baguette éteinte, bouton retiré, plus aucune écriture : versionRetiree, bloc du plafond) et le dit.
+    //  - Version sans empreinte publiée, ou code qui ne correspond pas à l'empreinte publiée : le script
+    //    tourne, sous une bannière rouge qui reste jusqu'à ce que l'éditeur la masque (pour ce chargement).
+    //    Un pseudo WME de `testers` (casse indifférente) n'a pas la bannière : version de travail, correctif
+    //    local, PR à essayer. La liste se change dans le fichier, sans nouvelle version du script.
+    // L'empreinte est le SHA-256 du texte de _wmeIntegre (tools/empreinte.js la calcule de même). Ce n'est
+    // pas une protection (une copie modifiée peut retirer le contrôle) : c'est un avertissement.
+    const VM_URL = 'https://raw.githubusercontent.com/WASD42/WME-MagicWand/master/version-min.json';
+    const VM_PAGE = URL_GF || URL_GH;
+    const BANNIERE_VM_ID = 'wmw-version';
+    // Le fichier, ou null (injoignable, illisible, ou plus de 7 s).
+    const lireVersionMin = () => new Promise(res => {
         setTimeout(() => res(null), 7000);
         try {
-            GM_xmlhttpRequest({ method: 'GET', url: _VM_URL + '?t=' + Date.now(), timeout: 6000,
+            GM_xmlhttpRequest({ method: 'GET', url: VM_URL + '?t=' + Date.now(), timeout: 6000,
                 onload: r => { try { res(r.status === 200 ? JSON.parse(r.responseText) : null); } catch (e) { res(null); } },
                 onerror: () => res(null), ontimeout: () => res(null) });
         } catch (e) { res(null); }
     });
-    const _vmHx = s => { let x = 0x811c9dc5; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0; } return x >>> 0; };
-    const _vmAuteur = async () => {
-        const estAuteur = n => !!n && _vmHx(String(n).toLowerCase()) === 0xc0bef069;
-        try {
-            const w = (typeof unsafeWindow !== 'undefined' && unsafeWindow.getWmeSdk) ? unsafeWindow : window;
-            const sdkVm = w.getWmeSdk({ scriptId: 'wme-magic-wand-vm', scriptName: String(SCRIPT_NAME) + ' (version)', mode: 'async' });
-            for (let i = 0; i < 20; i++) {
-                let u = null;
-                try { u = await sdkVm.State.getUserInfo(); } catch (e) { u = null; }
-                if (u && u.userName) return estAuteur(u.userName);
-                await new Promise(r => setTimeout(r, 500));
-            }
-        } catch (e) { /* SDK indisponible : on tente Discuss */ }
-        try {
-            const w = (typeof unsafeWindow !== 'undefined' && unsafeWindow.fetch) ? unsafeWindow : window;
-            const r = await w.fetch('/discuss/session/current.json', { credentials: 'same-origin' });
-            const j = r.ok ? await r.json() : null;
-            return estAuteur(j && j.current_user && j.current_user.username);
-        } catch (e) { return false; }
-    };
-    const _vmEmpreinte = async src => {
+    const empreinteCode = async src => {
         const s = String(src).replace(/\r\n/g, '\n').split('\n').filter(l => !/^\/\/ @(downloadURL|updateURL)\b/.test(l)).join('\n');
         const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
         return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
     };
-    const _vmVerdict = async () => {
+    // ==== banc:version ====
+    const comparerVersions = (a, b) => {
+        const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+        for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d < 0 ? -1 : 1; }
+        return 0;
+    };
+    // Verdict : null (rien à signaler), { motif: 'retiree', min } (bloquant), { motif: 'inconnue' } ou
+    // { motif: 'modifiee' } (bannière). j : le fichier (null s'il n'a pas pu être lu) ; empreinte : '' si
+    // le code n'a pas pu être relu ; pseudo : '' s'il est inconnu. Le min vaut pour tous, testeurs compris.
+    function verdictVersion(j, version, empreinte, pseudo) {
+        if (!j || typeof j !== 'object') return null;
+        const v = String(version), num = /^\d+(\.\d+)*$/;
+        if (num.test(v) && typeof j.min === 'string' && num.test(j.min) && comparerVersions(v, j.min) < 0) return { motif: 'retiree', min: j.min };
+        if (!j.empreintes || typeof j.empreintes !== 'object') return null;
+        const p = String(pseudo || '').trim().toLowerCase();
+        if (p && Array.isArray(j.testers) && j.testers.some(n => typeof n === 'string' && n.trim().toLowerCase() === p)) return null;
+        const attendue = j.empreintes[v];
+        if (!attendue) return { motif: 'inconnue' };
+        if (!empreinte) return null;
+        return empreinte === String(attendue).toLowerCase() ? null : { motif: 'modifiee' };
+    }
+    // ==== fin banc:version ====
+    // Le pseudo WME de l'éditeur ('' si WME ne le donne pas en 10 s).
+    async function pseudoWme() {
+        if (_quotaUser && _quotaUser !== '?') return _quotaUser;
+        for (let i = 0; i < 20; i++) {
+            try { const u = await sdk.State.getUserInfo(); if (u && u.userName) return String(u.userName); } catch (e) { }
+            await new Promise(r => setTimeout(r, 500));
+        }
+        return '';
+    }
+    async function controlerVersion() {
         const src = (() => { try { return _wmeIntegre.toString(); } catch (e) { return ''; } })();
         let h = '';
         if (typeof src === 'string' && src.length) {
-            try { h = await _vmEmpreinte(src); console.info('[' + String(SCRIPT_NAME) + ' v' + String(VERSION) + '] empreinte ' + h); } catch (e) { h = ''; }
+            try { h = await empreinteCode(src); console.info('[' + SCRIPT_NAME + ' v' + VERSION + '] empreinte ' + h); } catch (e) { h = ''; }
         }
-        try { document.documentElement.setAttribute('data-vm-' + _vmHx(_VM_URL).toString(36), h || 'sans-source'); } catch (e) { }
-        const j = await _vmJson();
+        try { document.documentElement.setAttribute('data-wmw-empreinte', h || 'sans-source'); } catch (e) { }
+        const j = await lireVersionMin();
         if (!j || typeof j !== 'object') return null;
-        const v = String(VERSION), num = /^\d+(\.\d+)*$/;
-        if (num.test(v) && typeof j.min === 'string' && num.test(j.min) && _vmCmp(v, j.min) < 0) return { motif: 'retiree', min: j.min };
-        if (!j.empreintes || typeof j.empreintes !== 'object') return null;
-        const attendue = j.empreintes[v];
-        if (!attendue) return (await _vmAuteur()) ? null : { motif: 'inconnue' };
-        if (typeof src !== 'string' || !src.length) return null;
-        if (!h) return null;
-        return h === String(attendue).toLowerCase() ? null : { motif: 'modifiee' };
-    };
-    const _vmBandeau = j => {
-        const ident = 'vm-' + _vmHx(_VM_URL).toString(36);
-        if (document.getElementById(ident)) return;
-        // pt-BR a son entrée : le portugais d'Europe « arranca » se lisait mal au Brésil.
-    const lm = location.pathname.match(/^\/([a-z]{2})(-[A-Za-z]{2})?\//), l0 = (lm ? lm[1] + (lm[2] || '') : (navigator.language || 'en')).toLowerCase();
-    const l = l0.startsWith('pt-br') ? 'pt-br' : l0.slice(0, 2);
-        const n = String(SCRIPT_NAME), v = String(VERSION), m = j.min;
-        const T = {
-            fr: { retiree: `${n} v${v} est retirée\u00a0: une version corrigée est publiée (v${m} ou plus récente). Le script ne démarre pas tant qu’il n’est pas mis à jour (Tampermonkey ▸ Rechercher des mises à jour).`,
-                  modifiee: `${n} v${v} ne correspond pas au code publié (copie modifiée ou abîmée). Le script ne démarre pas\u00a0: réinstallez-le depuis sa page officielle.`,
-                  inconnue: `${n} v${v} n’est pas une version publiée. Le script ne démarre pas\u00a0: installez-le depuis sa page officielle.`,
-                  maj: 'Mettre à jour', page: 'Page officielle', fermer: 'Fermer' },
-            en: { retiree: `${n} v${v} has been withdrawn: a fixed version is published (v${m} or later). The script will not start until it is updated (Tampermonkey ▸ Check for updates).`,
-                  modifiee: `${n} v${v} does not match the published code (modified or damaged copy). The script will not start: reinstall it from its official page.`,
-                  inconnue: `${n} v${v} is not a published version. The script will not start: install it from its official page.`,
-                  maj: 'Update', page: 'Official page', fermer: 'Close' },
-            it: { retiree: `${n} v${v} è stata ritirata: è pubblicata una versione corretta (v${m} o successiva). Lo script non si avvia finché non viene aggiornato (Tampermonkey ▸ Cerca aggiornamenti).`,
-                  modifiee: `${n} v${v} non corrisponde al codice pubblicato (copia modificata o danneggiata). Lo script non si avvia: reinstallalo dalla sua pagina ufficiale.`,
-                  inconnue: `${n} v${v} non è una versione pubblicata. Lo script non si avvia: installalo dalla sua pagina ufficiale.`,
-                  maj: 'Aggiorna', page: 'Pagina ufficiale', fermer: 'Chiudi' },
-            de: { retiree: `${n} v${v} wurde zurückgezogen: eine korrigierte Version ist veröffentlicht (v${m} oder neuer). Das Skript startet erst nach dem Update (Tampermonkey ▸ Nach Updates suchen).`,
-                  modifiee: `${n} v${v} entspricht nicht dem veröffentlichten Code (veränderte oder beschädigte Kopie). Das Skript startet nicht: von der offiziellen Seite neu installieren.`,
-                  inconnue: `${n} v${v} ist keine veröffentlichte Version. Das Skript startet nicht: von der offiziellen Seite installieren.`,
-                  maj: 'Aktualisieren', page: 'Offizielle Seite', fermer: 'Schließen' },
-            es: { retiree: `${n} v${v} ha sido retirada: hay una versión corregida publicada (v${m} o posterior). El script no se inicia hasta que se actualice (Tampermonkey ▸ Buscar actualizaciones).`,
-                  modifiee: `${n} v${v} no coincide con el código publicado (copia modificada o dañada). El script no se inicia: reinstálelo desde su página oficial.`,
-                  inconnue: `${n} v${v} no es una versión publicada. El script no se inicia: instálelo desde su página oficial.`,
-                  maj: 'Actualizar', page: 'Página oficial', fermer: 'Cerrar' },
-            pt: { retiree: `${n} v${v} foi retirada: há uma versão corrigida publicada (v${m} ou mais recente). O script não arranca enquanto não for atualizado (Tampermonkey ▸ Procurar atualizações).`,
-                  modifiee: `${n} v${v} não corresponde ao código publicado (cópia modificada ou danificada). O script não arranca: reinstale-o a partir da página oficial.`,
-                  inconnue: `${n} v${v} não é uma versão publicada. O script não arranca: instale-o a partir da página oficial.`,
-                  maj: 'Atualizar', page: 'Página oficial', fermer: 'Fechar' },
-            'pt-br': { retiree: `${n} v${v} foi retirada: há uma versão corrigida publicada (v${m} ou mais recente). O script não inicia até ser atualizado (Tampermonkey ▸ Procurar atualizações).`,
-                  modifiee: `${n} v${v} não corresponde ao código publicado (cópia modificada ou danificada). O script não inicia: reinstale-o pela página oficial.`,
-                  inconnue: `${n} v${v} não é uma versão publicada. O script não inicia: instale-o pela página oficial.`,
-                  maj: 'Atualizar', page: 'Página oficial', fermer: 'Fechar' },
-            he: { retiree: `${n} v${v} הוסרה: פורסמה גרסה מתוקנת (v${m} ומעלה). הסקריפט לא יופעל עד שיעודכן (Tampermonkey ▸ חיפוש עדכונים).`,
-                  modifiee: `${n} v${v} אינו תואם לקוד שפורסם (עותק ששונה או נפגם). הסקריפט לא יופעל: התקינו אותו מחדש מהדף הרשמי.`,
-                  inconnue: `${n} v${v} אינה גרסה שפורסמה. הסקריפט לא יופעל: התקינו אותו מהדף הרשמי.`,
-                  maj: 'עדכון', page: 'הדף הרשמי', fermer: 'סגירה' },
-        };
-        const L = T[l] || T.en;
+        // Le pseudo ne sert qu'à épargner la bannière à un testeur : lu seulement s'il y a une liste.
+        const pseudo = Array.isArray(j.testers) && j.testers.length ? await pseudoWme() : '';
+        return verdictVersion(j, VERSION, h, pseudo);
+    }
+    function appliquerVerdictVersion(v) {
+        if (!v) return;
+        if (v.motif === 'retiree') arreterScript();
+        afficherBanniereVersion(v);
+    }
+    // Version retirée : plus d'écriture (versionRetiree, vu par le plafond), baguette éteinte, bouton retiré.
+    function arreterScript() {
+        versionRetiree = true;
+        try { if (modeForme) finirModeForme(); } catch (e) { }
+        try { basculerBaguette(false); } catch (e) { }
+        const b = document.getElementById(FAB_ID);
+        if (b) b.remove();
+        try { majQuota(); } catch (e) { }
+        log('version retirée : script arrêté');
+    }
+    // La bannière : rouge, en haut de la carte. Une seule façon de la faire partir, son bouton (ni délai, ni
+    // clic ailleurs) ; elle revient au chargement suivant.
+    function afficherBanniereVersion(j) {
+        if (document.getElementById(BANNIERE_VM_ID)) return;
+        const retiree = j.motif === 'retiree';
         const d = document.createElement('div');
-        d.id = ident;
-        d.dir = l === 'he' ? 'rtl' : 'ltr';
+        d.id = BANNIERE_VM_ID;
+        d.dir = _lang === 'he' ? 'rtl' : 'ltr';
         d.setAttribute('role', 'alert');
-        d.style.cssText = 'position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:100000;max-width:560px;padding:10px 14px;' +
-            'background:#ffebee;color:#b71c1c;border:1px solid #c62828;border-radius:8px;font:600 12px/1.5 Rubik,Arial,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25)';
-        const p = document.createElement('div'); p.textContent = L[j.motif] || L.inconnue; d.appendChild(p);
-        const a = document.createElement('a'); a.href = _VM_MAJ; a.target = '_blank'; a.rel = 'noopener';
-        a.textContent = (j.motif === 'retiree' ? L.maj : L.page) + ' ↗';
-        a.style.cssText = 'display:inline-block;margin-top:6px;padding:3px 10px;border-radius:50px;background:#c62828;color:#fff;text-decoration:none';
-        const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', L.fermer || 'Close');
-        x.style.cssText = 'position:absolute;top:2px;inset-inline-end:6px;border:0;background:none;color:#b71c1c;font-size:16px;cursor:pointer';
+        d.setAttribute('data-motif', j.motif);
+        d.style.cssText = 'position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:100000;width:min(640px,calc(100vw - 32px));box-sizing:border-box;padding:14px 18px;' +
+            'background:#c62828;color:#fff;border:3px solid #7f0000;border-radius:10px;font:600 14px/1.5 Rubik,Arial,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45)';
+        const p = document.createElement('div');
+        p.textContent = '\u26a0 ' + (retiree ? t('vmRetiree', SCRIPT_NAME, VERSION, j.min) : t(j.motif === 'modifiee' ? 'vmModifiee' : 'vmInconnue', SCRIPT_NAME, VERSION));
+        d.appendChild(p);
+        const pied = document.createElement('div');
+        pied.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-top:10px';
+        const a = document.createElement('a');
+        a.href = VM_PAGE; a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = t(retiree ? 'vmMaj' : 'vmPage') + ' \u2197';
+        a.style.cssText = 'display:inline-block;padding:4px 14px;border-radius:50px;background:#fff;color:#b71c1c;text-decoration:none';
+        pied.appendChild(a);
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.textContent = t(retiree ? 'vmFermer' : 'vmMasquer');
+        x.style.cssText = 'padding:4px 14px;border-radius:50px;border:1px solid #fff;background:transparent;color:#fff;font:inherit;cursor:pointer';
         x.onclick = () => d.remove();
-        d.appendChild(a); d.appendChild(x);
+        pied.appendChild(x);
+        d.appendChild(pied);
         (document.body || document.documentElement).appendChild(d);
-    };
-    const _vmBloque = async () => { const j = await _vmVerdict(); if (j) { _vmBandeau(j); return true; } return false; };
+    }
 
     const init = async () => {
-        if (await _vmBloque()) return;
         if (pw.__WMW_LOADED) return;
         pw.__WMW_LOADED = true;
 
@@ -5601,6 +5717,9 @@ html:is([data-wme-studio-theme="dark"],[data-wme-studio-theme="black"]) #${BAR_I
         // Le compteur du plafond horaire est rangé sous le pseudo : lu avant toute écriture.
         await lireQuotaUser();
         _lang = detectLang();
+        // Version minimale et empreinte : contrôlées en parallèle, sans retenir le démarrage ; le verdict
+        // s'applique une fois l'interface posée.
+        const controle = controlerVersion().catch(e => { log('version : ' + e.message); return null; });
         opts = lireOpts();
         appliquerCurseur();
 
@@ -5634,6 +5753,7 @@ html:is([data-wme-studio-theme="dark"],[data-wme-studio-theme="black"]) #${BAR_I
             }
         } catch (e) { }
         log('v' + VERSION + ' prêt — langue ' + _lang);
+        controle.then(appliquerVerdictVersion).catch(e => log('version : ' + e.message));
     };
 
     const lancer = () => { init().catch(e => log('démarrage : ' + e.message)); };
