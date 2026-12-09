@@ -9,7 +9,7 @@
 // @name:he      WME MagicWand
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScyNCcgaGVpZ2h0PScyNCcgdmlld0JveD0nMCAwIDI0IDI0Jz48cGF0aCBkPSdNMy41IDIwLjUgTDE0IDEwJyBzdHJva2U9JyM2MDdkOGInIHN0cm9rZS13aWR0aD0nMi44JyBzdHJva2UtbGluZWNhcD0ncm91bmQnLz48cGF0aCBkPSdNMTcgMi4yIEwxOC4yIDUuMyBMMjEuMyA2LjUgTDE4LjIgNy43IEwxNyAxMC44IEwxNS44IDcuNyBMMTIuNyA2LjUgTDE1LjggNS4zIFonIGZpbGw9JyNmYjhjMDAnLz48cGF0aCBkPSdNNy41IDMgTDguMSA0LjYgTDkuNyA1LjIgTDguMSA1LjggTDcuNSA3LjQgTDYuOSA1LjggTDUuMyA1LjIgTDYuOSA0LjYgWicgZmlsbD0nI2ZiOGMwMCcvPjxwYXRoIGQ9J00yMCAxNC4yIEwyMC41IDE1LjUgTDIxLjggMTYgTDIwLjUgMTYuNSBMMjAgMTcuOCBMMTkuNSAxNi41IEwxOC4yIDE2IEwxOS41IDE1LjUgWicgZmlsbD0nIzYwN2Q4YicvPjwvc3ZnPg==
 // @namespace    http://en.advisor.travel/wme-magic-wand
-// @version      3.0.0
+// @version      3.0.1
 // @description  Click inside a lake, a forest or a field on the satellite imagery: the wand traces its outline and offers it as an area place. It also squares, simplifies, rotates, resizes and clones places. A rewrite for the WME SDK of WME MagicWand by WASD42.
 // @description:fr Cliquez dans un lac, une forêt ou un champ sur l'imagerie satellite : la baguette en trace le contour et le propose comme lieu de type zone. Elle met aussi les lieux d'équerre, les simplifie, les fait pivoter, les redimensionne et les clone. Réécriture pour le SDK de WME MagicWand de WASD42.
 // @description:de Im Satellitenbild in einen See, einen Wald oder ein Feld klicken: der Zauberstab zeichnet den Umriss und schlägt ihn als Flächen-Ort vor. Er macht Orte auch rechtwinklig, vereinfacht, dreht, skaliert und klont sie. Eine Neufassung für das WME-SDK von WME MagicWand von WASD42.
@@ -115,6 +115,9 @@
     // jetée (les autres morceaux, en tout), l'éditeur confirme avant (demande de WASD42 : sur un lac ou
     // une forêt, ce qui part peut compter). 250 m² : une grande maison ; les miettes de bord passent.
     const SEUIL_CONFIRMER_RETRAIT_M2 = 250;
+    // 3.0.1 — Retirer : au-delà de cette part de l'aire du lieu perdue (zone retirée et morceaux jetés),
+    // l'éditeur confirme aussi (audit du 09/12/2026 : 99,5 % d'un lieu partait sans un mot).
+    const PART_CONFIRMER_RETRAIT = 0.5;
     const DECALAGE_CLONE = 50;    // mètres Mercator : décalage d'une copie de lieu point, comme l'original (geometry.move(50, 50))
     const MARGE_CLONE = 10;       // mètres Mercator entre un lieu de type zone et sa copie posée à côté
     const RAYON_POINT_CLONE = 10; // mètres Mercator : une copie de lieu point n'est pas posée sur un autre point
@@ -325,6 +328,8 @@
             cutInside: 'The traced area is entirely inside the place: a place cannot have a hole, nothing was changed.',
             cutEmpty: 'Nothing would be left of the place: nothing was changed.',
             cutConfT: 'Delete the other pieces?',
+            cutBigT: 'Remove most of this place?',
+            cutBigB: (p, a) => '<p>This place would lose ' + p + ' % of its area (' + a + ').</p><p>Undo in WME (Ctrl+Z) brings it back as long as nothing is saved.</p>',
             cutConfB: (n, a) => '<p>Removing this area cuts the place into several pieces. Only the largest one is kept: ' + (n > 1 ? n + ' other pieces' : 'one other piece') + ' (' + a + ' in all) would be deleted from the place.</p><p>Undo in WME (Ctrl+Z) brings them back as long as nothing is saved.</p>',
             cutConfOk: 'Remove anyway',
             btnUndoAdd: 'Undo the last addition',
@@ -502,6 +507,8 @@
             cutInside: 'La zone tracée est entièrement à l\'intérieur du lieu : un lieu ne peut pas avoir de trou, rien n\'a été modifié.',
             cutEmpty: 'Il ne resterait rien du lieu : rien n\'a été modifié.',
             cutConfT: 'Supprimer les autres morceaux\u00a0?',
+            cutBigT: 'Retirer l\'essentiel de ce lieu\u00a0?',
+            cutBigB: (p, a) => '<p>Ce lieu perdrait ' + p + '\u00a0% de son aire (' + a + ').</p><p>Annuler dans WME (Ctrl+Z) la rend tant que rien n\'est enregistré.</p>',
             cutConfB: (n, a) => '<p>Retirer cette zone coupe le lieu en plusieurs morceaux. Seul le plus grand est gardé\u00a0: ' + (n > 1 ? n + ' autres morceaux' : 'un autre morceau') + ' (' + a + ' en tout) ' + (n > 1 ? 'seraient supprimés' : 'serait supprimé') + ' du lieu.</p><p>Annuler dans WME (Ctrl+Z) les rend tant que rien n\'est enregistré.</p>',
             cutConfOk: 'Retirer quand même',
             btnUndoAdd: 'Annuler le dernier ajout',
@@ -679,6 +686,8 @@
             cutInside: 'Die gezeichnete Fläche liegt ganz im Ort: ein Ort kann kein Loch haben, nichts wurde geändert.',
             cutEmpty: 'Vom Ort bliebe nichts übrig: nichts wurde geändert.',
             cutConfT: 'Die anderen Teile löschen?',
+            cutBigT: 'Den größten Teil dieses Orts abziehen?',
+            cutBigB: (p, a) => '<p>Dieser Ort würde ' + p + ' % seiner Fläche verlieren (' + a + ').</p><p>Rückgängig in WME (Strg+Z) holt sie zurück, solange nichts gespeichert ist.</p>',
             cutConfB: (n, a) => '<p>Das Abziehen dieser Fläche zerschneidet den Ort in mehrere Teile. Nur der größte bleibt: ' + (n > 1 ? n + ' weitere Teile' : 'ein weiteres Teil') + ' (' + a + ' insgesamt) ' + (n > 1 ? 'würden' : 'würde') + ' aus dem Ort gelöscht.</p><p>Rückgängig in WME (Strg+Z) holt sie zurück, solange nichts gespeichert ist.</p>',
             cutConfOk: 'Trotzdem abziehen',
             btnUndoAdd: 'Letzte Ergänzung rückgängig machen',
@@ -856,6 +865,8 @@
             cutInside: 'La zona trazada está totalmente dentro del lugar: un lugar no puede tener un hueco, no se ha cambiado nada.',
             cutEmpty: 'No quedaría nada del lugar: no se ha cambiado nada.',
             cutConfT: '¿Borrar los demás trozos?',
+            cutBigT: '¿Quitar la mayor parte de este lugar?',
+            cutBigB: (p, a) => '<p>Este lugar perdería el ' + p + ' % de su superficie (' + a + ').</p><p>Deshacer en WME (Ctrl+Z) la recupera mientras no se haya guardado nada.</p>',
             cutConfB: (n, a) => '<p>Quitar esta zona corta el lugar en varios trozos. Solo se conserva el más grande: ' + (n > 1 ? 'otros ' + n + ' trozos' : 'otro trozo') + ' (' + a + ' en total) ' + (n > 1 ? 'se borrarían' : 'se borraría') + ' del lugar.</p><p>Deshacer en WME (Ctrl+Z) los recupera mientras no se haya guardado nada.</p>',
             cutConfOk: 'Quitar de todos modos',
             btnUndoAdd: 'Deshacer la última adición',
@@ -1033,6 +1044,8 @@
             cutInside: 'La zona tracciata è tutta dentro il luogo: un luogo non può avere un buco, non è stato modificato nulla.',
             cutEmpty: 'Del luogo non resterebbe nulla: non è stato modificato nulla.',
             cutConfT: 'Eliminare gli altri pezzi?',
+            cutBigT: 'Togliere la maggior parte di questo luogo?',
+            cutBigB: (p, a) => '<p>Questo luogo perderebbe il ' + p + ' % della sua superficie (' + a + ').</p><p>Annulla in WME (Ctrl+Z) la recupera finché non si salva nulla.</p>',
             cutConfB: (n, a) => '<p>Togliere questa zona taglia il luogo in più pezzi. Resta solo il più grande: ' + (n > 1 ? 'altri ' + n + ' pezzi' : 'un altro pezzo') + ' (' + a + ' in tutto) ' + (n > 1 ? 'verrebbero eliminati' : 'verrebbe eliminato') + ' dal luogo.</p><p>Annulla in WME (Ctrl+Z) li recupera finché non si salva nulla.</p>',
             cutConfOk: 'Togli comunque',
             btnUndoAdd: "Annulla l'ultima aggiunta",
@@ -1210,6 +1223,8 @@
             cutInside: 'A zona traçada está inteiramente dentro do lugar: um lugar não pode ter um buraco, nada foi alterado.',
             cutEmpty: 'Não sobraria nada do lugar: nada foi alterado.',
             cutConfT: 'Excluir os outros pedaços?',
+            cutBigT: 'Retirar a maior parte deste lugar?',
+            cutBigB: (p, a) => '<p>Este lugar perderia ' + p + ' % da sua área (' + a + ').</p><p>Desfazer no WME (Ctrl+Z) a traz de volta enquanto nada for salvo.</p>',
             cutConfB: (n, a) => '<p>Retirar esta zona corta o lugar em vários pedaços. Só o maior é mantido: ' + (n > 1 ? 'outros ' + n + ' pedaços' : 'outro pedaço') + ' (' + a + ' no total) ' + (n > 1 ? 'seriam excluídos' : 'seria excluído') + ' do lugar.</p><p>Desfazer no WME (Ctrl+Z) os traz de volta enquanto nada for salvo.</p>',
             cutConfOk: 'Retirar mesmo assim',
             btnUndoAdd: 'Desfazer a última adição',
@@ -1387,6 +1402,8 @@
             cutInside: 'A zona traçada está inteiramente dentro do local: um local não pode ter um buraco, nada foi alterado.',
             cutEmpty: 'Não sobraria nada do local: nada foi alterado.',
             cutConfT: 'Eliminar os outros pedaços?',
+            cutBigT: 'Retirar a maior parte deste local?',
+            cutBigB: (p, a) => '<p>Este local perderia ' + p + ' % da sua área (' + a + ').</p><p>Anular no WME (Ctrl+Z) recupera-a enquanto nada for guardado.</p>',
             cutConfB: (n, a) => '<p>Retirar esta zona corta o local em vários pedaços. Só o maior é mantido: ' + (n > 1 ? 'outros ' + n + ' pedaços' : 'outro pedaço') + ' (' + a + ' no total) ' + (n > 1 ? 'seriam eliminados' : 'seria eliminado') + ' do local.</p><p>Anular no WME (Ctrl+Z) recupera-os enquanto nada for guardado.</p>',
             cutConfOk: 'Retirar mesmo assim',
             btnUndoAdd: 'Anular a última adição',
@@ -1564,6 +1581,8 @@
             cutInside: 'האזור שסומן נמצא כולו בתוך המקום: למקום לא יכול להיות חור, שום דבר לא שונה.',
             cutEmpty: 'לא היה נשאר כלום מהמקום: שום דבר לא שונה.',
             cutConfT: 'למחוק את החלקים האחרים?',
+            cutBigT: 'להסיר את רוב המקום הזה?',
+            cutBigB: (p, a) => '<p>המקום הזה יאבד <bdi>' + p + '%</bdi> משטחו (<bdi>' + a + '</bdi>).</p><p>ביטול ב\u2011WME (<bdi>Ctrl+Z</bdi>) מחזיר אותו כל עוד לא נשמר דבר.</p>',
             cutConfB: (n, a) => '<p>הסרת האזור הזה חותכת את המקום לכמה חלקים. רק הגדול ביותר נשמר: ' + (n > 1 ? n + ' חלקים אחרים' : 'חלק אחר אחד') + ' (<bdi>' + a + '</bdi> בסך הכול) ' + (n > 1 ? 'יימחקו' : 'יימחק') + ' מהמקום.</p><p>ביטול ב\u2011WME (<bdi>Ctrl+Z</bdi>) מחזיר אותם כל עוד לא נשמר דבר.</p>',
             cutConfOk: 'להסיר בכל זאת',
             btnUndoAdd: 'ביטול התוספת האחרונה',
@@ -2692,10 +2711,27 @@
         // 0.12.03 (YUL, 415877 #17) : retracés en pixels, les côtés que la zone ne touche pas sortaient
         // criblés de sommets, avec des marches. Ils reprennent les sommets d'origine du lieu.
         const tracePx = pts.map(([x, y]) => [(ox + x) * k, (oy + y) * k]);
-        const garde = garderSommetsOrigine(tracePx, pl, pr, 1.5 * k + 1);
-        const final = garde && garde.length >= 3 && anneauValide(garde) ? garde : tracePx;
+        const seuilOrigine = 1.5 * k + 1;
+        const garde = garderSommetsOrigine(tracePx, pl, pr, seuilOrigine);
+        // 3.0.1 — Le contour repris n'est écrit que s'il reste FIDÈLE au tracé : chacun de ses sommets à
+        // moins d'une case (plus la tolérance de simplification) du contour retracé. Un sommet plus loin
+        // est un coin d'origine tombé dans la partie retirée : le contour retracé est alors écrit. (Un
+        // contour qui revient sur ses propres arêtes passe anneauValide et garde son aire : seul ce
+        // contrôle de distance le voit.) Et jamais plus de MAX_SOMMETS sommets.
+        const ecartMax = seuilOrigine + (tolCase + 1) * k;
+        const final = garde && garde.length >= 3 && garde.length <= MAX_SOMMETS && anneauValide(garde) && contourFidele(garde, tracePx, ecartMax) ? garde : tracePx;
         const anneau = final.map(([x, y]) => [pxVersLon(x, z, T), pxVersLat(y, z, T)]);
-        return { anneau, n: anneau.length, aire: aireM2(anneau), relache: pts.tol > tolCase * 1.05, k, morceaux: notables, miettes: morceaux - notables, jete, retire: commun / avant, origine: final === garde };
+        // perte : part de l'aire du lieu qui disparaît (zone retirée + morceaux non gardés), sur la trame.
+        return { anneau, n: anneau.length, aire: aireM2(anneau), relache: pts.tol > tolCase * 1.05, k, morceaux: notables, miettes: morceaux - notables, jete, retire: commun / avant, perte: avant ? 1 - tailleMax / avant : 0, origine: final === garde };
+    }
+
+    // 3.0.1 — Chaque sommet de l'anneau a à moins de ecartMax (pixels) du contour retracé ? (soustraireAnneaux)
+    function contourFidele(a, trace, ecartMax) {
+        const e2 = ecartMax * ecartMax, n = trace.length;
+        return a.every(p => {
+            for (let i = 0; i < n; i++) if (distSegment2(p, trace[i], trace[(i + 1) % n]) <= e2) return true;
+            return false;
+        });
     }
 
     // Dans le contour retracé (trace), les suites de sommets qui longent le bord d'origine du lieu (à moins
@@ -2705,9 +2741,8 @@
     function garderSommetsOrigine(trace, lieu, retire, seuil) {
         const n = trace.length, L = lieu.length;
         if (n < 3 || L < 3) return null;
-        const cum = [0];
-        for (let i = 0; i < L; i++) { const a = lieu[i], b = lieu[(i + 1) % L]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
-        const per = cum[L];
+        let per = 0;
+        for (let i = 0; i < L; i++) { const a = lieu[i], b = lieu[(i + 1) % L]; per += Math.hypot(b[0] - a[0], b[1] - a[1]); }
         if (!(per > 0)) return null;
         // Projection d'un point sur un anneau : distance, arête, paramètre, position le long du bord.
         const projeter = (p, a) => {
@@ -2723,7 +2758,12 @@
         const pr = trace.map(p => projeter(p, lieu));
         const f = trace.map((p, j) => pr[j].d <= seuil && projeter(p, retire).d > seuil);
         if (f.every(Boolean) || !f.some(Boolean)) return null;
-        const s = j => cum[pr[j].i] + pr[j].t * (cum[pr[j].i + 1] - cum[pr[j].i]);
+        // 3.0.1 — Sens du parcours du bord d'origine entre les deux extrémités d'une suite : celui du tracé si
+        // les deux anneaux tournent dans le même sens, l'inverse sinon. (Jusqu'en 3.0.0, il était déduit du
+        // sommet du milieu de la suite ; une suite de 2 sommets — un côté droit — n'en a pas, et un lieu
+        // tourné dans l'autre sens que le tracé gardait alors les coins de la partie retirée.)
+        const aireSignee = a => { let x = 0; for (let i = 0; i < a.length; i++) { const p = a[i], q = a[(i + 1) % a.length]; x += p[0] * q[1] - q[0] * p[1]; } return x; };
+        const memeSens = (aireSignee(trace) > 0) === (aireSignee(lieu) > 0);
         let depart = 0;
         while (f[depart]) depart++;
         const out = [];
@@ -2731,7 +2771,7 @@
         let run = [];
         const vider = () => {
             if (run.length < 2) { run.forEach(j => pousser(trace[j])); run = []; return; }
-            const a = run[0], b = run[run.length - 1], m = run[run.length >> 1];
+            const a = run[0], b = run[run.length - 1];
             // Une extrémité à moins de `seuil` d'un sommet d'origine s'y accroche : sinon le coin du lieu était
             // coupé de quelques pixels (banc, losange à trame grossie).
             for (const j of [a, b]) {
@@ -2739,8 +2779,7 @@
                 if (Math.hypot(p.q[0] - u[0], p.q[1] - u[1]) <= seuil) pr[j] = { d: p.d, i: p.i, t: 0, q: u };
                 else if (Math.hypot(p.q[0] - w[0], p.q[1] - w[1]) <= seuil) pr[j] = { d: p.d, i: (p.i + 1) % L, t: 0, q: w };
             }
-            const sa = s(a), sb = s(b), sm = s(m);
-            const avant = ((sm - sa + per) % per) <= ((sb - sa + per) % per);
+            const avant = memeSens;
             pousser(pr[a].q);
             const ia = pr[a].i, ib = pr[b].i;
             if (avant) {
@@ -3844,8 +3883,12 @@
             if (u.inside) { toast(t('cutInside'), true); return; }
             if (u.vide) { toast(t('cutEmpty'), true); return; }
             if (u.complexe) { toast(t('tooComplex'), true); return; }
+            // 3.0.1 — Le lieu perdrait plus de la moitié de son aire (zone qui le couvre presque, ou coupe en
+            // deux moitiés) : l'éditeur confirme d'abord. Une seule bulle : celle-ci couvre aussi les morceaux.
+            const grossePerte = u.perte > PART_CONFIRMER_RETRAIT;
+            if (grossePerte && !await confirmerPerte(u, aireM2(anneauLieu))) return;
             // Des morceaux d'une taille notable seraient supprimés : l'éditeur confirme d'abord.
-            if (u.jete > SEUIL_CONFIRMER_RETRAIT_M2 && !await confirmerRetrait(u)) return;
+            if (!grossePerte && u.jete > SEUIL_CONFIRMER_RETRAIT_M2 && !await confirmerRetrait(u)) return;
             if (await ecrireGeometrie(v, [fermer(u.anneau)])) {
                 fermerApercu();
                 try { await sdk.Editing.setSelection({ selection: { ids: [String(v.id)], objectType: 'venue' } }); } catch (e) { log('sélection : ' + e.message); }
@@ -3858,6 +3901,12 @@
     function confirmerRetrait(u) {
         const n = Math.max(1, (u.morceaux || 0) + (u.miettes || 0) - 1);
         return new Promise(fin => afficherBulle({ titre: t('cutConfT'), corps: t('cutConfB', n, escHtml(texteAire(u.jete))), ok: t('cutConfOk') }, fin));
+    }
+
+    // 3.0.1 — La bulle quand le lieu perdrait plus de la moitié de son aire : true si l'éditeur confirme.
+    function confirmerPerte(u, aireLieu) {
+        const pct = Math.min(100, Math.round(u.perte * 100));
+        return new Promise(fin => afficherBulle({ titre: t('cutBigT'), corps: t('cutBigB', pct, escHtml(texteAire(u.perte * aireLieu))), ok: t('cutConfOk') }, fin));
     }
 
     // =====================================================================
@@ -5537,7 +5586,12 @@ html:is([data-wme-studio-theme="dark"],[data-wme-studio-theme="black"]) #${BAR_I
         // et arrêté là, pour que WME ne s'en serve pas aussi (hors champ de saisie seulement).
         document.addEventListener('keydown', ev => {
             if (ev.key !== 'Backspace' || ev.repeat || !pileAjouts.length || !carte || carte.hidden) return;
-            const saisie = ev.target && ev.target.closest && ev.target.closest('input:not([type=range]), textarea, select, [contenteditable="true"], wz-text-input, wz-textarea');
+            // 3.0.1 — composedPath : un champ dans le Shadow DOM d'un composant WME (wz-*) est vu, et pas
+            // seulement son hôte ; tout composant wz-* de saisie (text, search, select, autocomplete…) aussi.
+            const chemin = typeof ev.composedPath === 'function' ? ev.composedPath() : [ev.target];
+            const saisie = chemin.some(e => e && e.nodeType === 1 && (e.isContentEditable
+                || (e.matches && e.matches('input:not([type=range]), textarea, select, wz-text-input, wz-textarea'))
+                || /^WZ-.*(INPUT|TEXT|SEARCH|SELECT|AUTOCOMPLETE|COMBOBOX)/.test(e.tagName)));
             if (saisie) return;
             ev.preventDefault();
             ev.stopPropagation();
