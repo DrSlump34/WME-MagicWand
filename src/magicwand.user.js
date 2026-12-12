@@ -9,7 +9,7 @@
 // @name:he      WME MagicWand
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScyNCcgaGVpZ2h0PScyNCcgdmlld0JveD0nMCAwIDI0IDI0Jz48cGF0aCBkPSdNMy41IDIwLjUgTDE0IDEwJyBzdHJva2U9JyM2MDdkOGInIHN0cm9rZS13aWR0aD0nMi44JyBzdHJva2UtbGluZWNhcD0ncm91bmQnLz48cGF0aCBkPSdNMTcgMi4yIEwxOC4yIDUuMyBMMjEuMyA2LjUgTDE4LjIgNy43IEwxNyAxMC44IEwxNS44IDcuNyBMMTIuNyA2LjUgTDE1LjggNS4zIFonIGZpbGw9JyNmYjhjMDAnLz48cGF0aCBkPSdNNy41IDMgTDguMSA0LjYgTDkuNyA1LjIgTDguMSA1LjggTDcuNSA3LjQgTDYuOSA1LjggTDUuMyA1LjIgTDYuOSA0LjYgWicgZmlsbD0nI2ZiOGMwMCcvPjxwYXRoIGQ9J00yMCAxNC4yIEwyMC41IDE1LjUgTDIxLjggMTYgTDIwLjUgMTYuNSBMMjAgMTcuOCBMMTkuNSAxNi41IEwxOC4yIDE2IEwxOS41IDE1LjUgWicgZmlsbD0nIzYwN2Q4YicvPjwvc3ZnPg==
 // @namespace    http://en.advisor.travel/wme-magic-wand
-// @version      3.0.1
+// @version      3.0.2
 // @description  Click inside a lake, a forest or a field on the satellite imagery: the wand traces its outline and offers it as an area place. It also squares, simplifies, rotates, resizes and clones places. A rewrite for the WME SDK of WME MagicWand by WASD42.
 // @description:fr Cliquez dans un lac, une forêt ou un champ sur l'imagerie satellite : la baguette en trace le contour et le propose comme lieu de type zone. Elle met aussi les lieux d'équerre, les simplifie, les fait pivoter, les redimensionne et les clone. Réécriture pour le SDK de WME MagicWand de WASD42.
 // @description:de Im Satellitenbild in einen See, einen Wald oder ein Feld klicken: der Zauberstab zeichnet den Umriss und schlägt ihn als Flächen-Ort vor. Er macht Orte auch rechtwinklig, vereinfacht, dreht, skaliert und klont sie. Eine Neufassung für das WME-SDK von WME MagicWand von WASD42.
@@ -4591,14 +4591,62 @@
         bar.hidden = horsVue;
         if (horsVue) return;
         const w = bar.offsetWidth, h = bar.offsetHeight;
-        const x = Math.min(r.right - w - 60, Math.max(r.left + 8, Math.round(haut.x - w / 2)));
-        // 24 px d'écart : la poignée de déplacement de WME est posée au milieu du bord haut du lieu
-        // (mesuré le 31/10/2026 : à 12 px, la barre la frôlait).
-        // En dessous : même écart sous le bord bas du contour.
-        const yVoulu = opts.barre === 'dessous' ? Math.round(bas.y + 24) : Math.round(haut.y - h - 24);
-        const y = Math.min(r.bottom - h - 40, Math.max(r.top + 44, yVoulu));
-        bar.style.left = x + 'px';
-        bar.style.top = y + 'px';
+        const poignees = await poigneesDeplacement(lieux);
+        if (generation !== generationPlacement || !document.body.contains(bar)) return;
+        const pos = placeBarre({ w, h, haut, bas, vue: r, dessous: opts.barre === 'dessous', poignees });
+        bar.style.left = pos.x + 'px';
+        bar.style.top = pos.y + 'px';
+    }
+
+    // La poignée de déplacement de WME (« move-icon.svg », 24 × 24 px) est centrée 30 px AU-DESSUS du
+    // sommet le plus HAUT du contour, pas au milieu du bord haut (mesuré le 12/12/2026 aux zooms 18 et
+    // 20 : écart identique, en pixels écran). Sur un petit lieu, la barre centrée sur la boîte la
+    // couvrait : impossible de saisir la poignée après « D'équerre » (WazingArch, Discuss 415877 #19).
+    // On prend la place calculée de chaque contour sélectionné, plus celles que WME a déjà dessinées.
+    const POIGNEE_DECALAGE = 30, POIGNEE_TAILLE = 24, POIGNEE_MARGE = 6;
+    async function poigneesDeplacement(lieux) {
+        const boites = [];
+        for (const v of lieux) {
+            if (v.geometry.type !== 'Polygon') continue;
+            const haut = v.geometry.coordinates[0].reduce((a, p) => (p[1] > a[1] ? p : a));
+            try {
+                const p = await sdk.Map.getPixelFromLonLat({ lonLat: { lon: haut[0], lat: haut[1] } });
+                const cy = p.y - POIGNEE_DECALAGE;
+                boites.push({ l: p.x - POIGNEE_TAILLE / 2, t: cy - POIGNEE_TAILLE / 2, r: p.x + POIGNEE_TAILLE / 2, b: cy + POIGNEE_TAILLE / 2 });
+            } catch (e) { logUneFois('poignee-pos', 'place de la poignée illisible : ' + e.message); }
+        }
+        for (const img of document.querySelectorAll('svg image')) {
+            const href = img.getAttribute('href') || img.getAttribute('xlink:href') || '';
+            if (!/move-icon\.svg$/.test(href)) continue;
+            const b = img.getBoundingClientRect();
+            if (b.width) boites.push({ l: b.left, t: b.top, r: b.right, b: b.bottom });
+        }
+        return boites;
+    }
+
+    // Calcul pur (banc) : place de la barre, au-dessus (ou au-dessous) du contour, bornée à la vue,
+    // sans couvrir aucune poignée de déplacement. Au-dessus : la barre monte au-dessus de la poignée.
+    // Si la vue la ramène quand même dessus (lieu collé au haut de la carte, ou « dessous » ramené
+    // en bas), elle glisse sur le côté où il y a le plus de place.
+    function placeBarre({ w, h, haut, bas, vue, dessous, poignees }) {
+        const bornerX = x => Math.min(vue.right - w - 60, Math.max(vue.left + 8, Math.round(x)));
+        const bornerY = y => Math.min(vue.bottom - h - 40, Math.max(vue.top + 44, Math.round(y)));
+        const touche = (x, y) => poignees.some(p => x < p.r + POIGNEE_MARGE && x + w > p.l - POIGNEE_MARGE && y < p.b + POIGNEE_MARGE && y + h > p.t - POIGNEE_MARGE);
+        let x = bornerX(haut.x - w / 2);
+        // 24 px au-dessus du bord haut du contour (« dessous » : sous son bord bas), comme avant.
+        let y = bornerY(dessous ? bas.y + 24 : haut.y - h - 24);
+        if (!touche(x, y)) return { x, y };
+        if (!dessous) {
+            const plusHaut = Math.min(...poignees.map(p => p.t)) - POIGNEE_MARGE - h;
+            const y2 = bornerY(Math.min(y, plusHaut));
+            if (!touche(x, y2)) return { x, y: y2 };
+        }
+        const gauche = Math.min(...poignees.map(p => p.l)) - POIGNEE_MARGE - w;
+        const droite = Math.max(...poignees.map(p => p.r)) + POIGNEE_MARGE;
+        const xs = [droite, gauche].map(bornerX).filter(xx => !touche(xx, y));
+        if (!xs.length) return { x, y };
+        xs.sort((a, b) => Math.abs(a - x) - Math.abs(b - x));
+        return { x: xs[0], y };
     }
 
     let placementPrevu = false;
