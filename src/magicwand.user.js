@@ -9,7 +9,7 @@
 // @name:he      WME MagicWand
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScyNCcgaGVpZ2h0PScyNCcgdmlld0JveD0nMCAwIDI0IDI0Jz48cGF0aCBkPSdNMy41IDIwLjUgTDE0IDEwJyBzdHJva2U9JyM2MDdkOGInIHN0cm9rZS13aWR0aD0nMi44JyBzdHJva2UtbGluZWNhcD0ncm91bmQnLz48cGF0aCBkPSdNMTcgMi4yIEwxOC4yIDUuMyBMMjEuMyA2LjUgTDE4LjIgNy43IEwxNyAxMC44IEwxNS44IDcuNyBMMTIuNyA2LjUgTDE1LjggNS4zIFonIGZpbGw9JyNmYjhjMDAnLz48cGF0aCBkPSdNNy41IDMgTDguMSA0LjYgTDkuNyA1LjIgTDguMSA1LjggTDcuNSA3LjQgTDYuOSA1LjggTDUuMyA1LjIgTDYuOSA0LjYgWicgZmlsbD0nI2ZiOGMwMCcvPjxwYXRoIGQ9J00yMCAxNC4yIEwyMC41IDE1LjUgTDIxLjggMTYgTDIwLjUgMTYuNSBMMjAgMTcuOCBMMTkuNSAxNi41IEwxOC4yIDE2IEwxOS41IDE1LjUgWicgZmlsbD0nIzYwN2Q4YicvPjwvc3ZnPg==
 // @namespace    http://en.advisor.travel/wme-magic-wand
-// @version      3.0.2
+// @version      3.0.3
 // @description  Click inside a lake, a forest or a field on the satellite imagery: the wand traces its outline and offers it as an area place. It also squares, simplifies, rotates, resizes and clones places. A rewrite for the WME SDK of WME MagicWand by WASD42.
 // @description:fr Cliquez dans un lac, une forêt ou un champ sur l'imagerie satellite : la baguette en trace le contour et le propose comme lieu de type zone. Elle met aussi les lieux d'équerre, les simplifie, les fait pivoter, les redimensionne et les clone. Réécriture pour le SDK de WME MagicWand de WASD42.
 // @description:de Im Satellitenbild in einen See, einen Wald oder ein Feld klicken: der Zauberstab zeichnet den Umriss und schlägt ihn als Flächen-Ort vor. Er macht Orte auch rechtwinklig, vereinfacht, dreht, skaliert und klont sie. Eine Neufassung für das WME-SDK von WME MagicWand von WASD42.
@@ -5742,14 +5742,15 @@ html:is([data-wme-studio-theme="dark"],[data-wme-studio-theme="black"]) #${BAR_I
         return empreinte === String(attendue).toLowerCase() ? null : { motif: 'modifiee' };
     }
     // ==== fin banc:version ====
-    // Le pseudo WME de l'éditeur ('' si WME ne le donne pas en 10 s).
+    // Le pseudo WME de l'éditeur. WME peut s'ouvrir DÉCONNECTÉ (écran de connexion, fréquent en bêta) : le
+    // pseudo n'arrive qu'après la connexion, parfois bien après. On l'attend donc sans limite (toutes les
+    // 500 ms pendant 10 s, puis toutes les 3 s) ; avant, un testeur ouvert déconnecté recevait la bannière.
     async function pseudoWme() {
         if (_quotaUser && _quotaUser !== '?') return _quotaUser;
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; ; i++) {
             try { const u = await sdk.State.getUserInfo(); if (u && u.userName) return String(u.userName); } catch (e) { }
-            await new Promise(r => setTimeout(r, 500));
+            await new Promise(r => setTimeout(r, i < 20 ? 500 : 3000));
         }
-        return '';
     }
     async function controlerVersion() {
         const src = (() => { try { return _wmeIntegre.toString(); } catch (e) { return ''; } })();
@@ -5760,7 +5761,11 @@ html:is([data-wme-studio-theme="dark"],[data-wme-studio-theme="black"]) #${BAR_I
         try { document.documentElement.setAttribute('data-wmw-empreinte', h || 'sans-source'); } catch (e) { }
         const j = await lireVersionMin();
         if (!j || typeof j !== 'object') return null;
-        // Le pseudo ne sert qu'à épargner la bannière à un testeur : lu seulement s'il y a une liste.
+        // Verdict sans pseudo d'abord : rien à signaler, ou version retirée (le min vaut pour tous) ⇒ tout de suite.
+        const sansPseudo = verdictVersion(j, VERSION, h, '');
+        if (!sansPseudo || sansPseudo.motif === 'retiree') return sansPseudo;
+        // Sinon le pseudo ne sert qu'à épargner la bannière à un testeur : lu seulement s'il y a une liste,
+        // et attendu jusqu'à la connexion (pseudoWme).
         const pseudo = Array.isArray(j.testers) && j.testers.length ? await pseudoWme() : '';
         return verdictVersion(j, VERSION, h, pseudo);
     }
