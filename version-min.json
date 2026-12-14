@@ -4,7 +4,8 @@
     "3.0.0": "e3d889cb829d1a2daef7c6bc60b987d2f2f54b4aec449a8c0d8fe49a17d15c85",
     "3.0.1": "426afea212274e7a9193f6ac7b944f832dc579577f4d4637ab335a65858a5954",
     "3.0.2": "3aceae7c904647213b5fc5cdc08a9a3f139d9df84ea8a0f97c29b1c7a31d9659",
-    "3.0.3": "e669dd40820369996f35273fb337292d80637fd42d67a0173c051c3de96a2e82"
+    "3.0.3": "e669dd40820369996f35273fb337292d80637fd42d67a0173c051c3de96a2e82",
+    "3.0.4": "91530085ba971e7866bcae5b96b790b2f9e86876692a41c05aa29208c9dd2def"
   },
   "testers": ["DrSlump34", "WASD42"],
   "_readme": "Read by the script at start-up, in parallel (start-up never waits for it; if it cannot be fetched, nothing happens). min: a version older than min is withdrawn and stops (blocking). empreintes: SHA-256 fingerprint of the code of each published version (text of the _wmeIntegre wrapper, LF line endings), computed with: node tools/empreinte.js <file>. A version missing here, or code that does not match its fingerprint, still runs, under a red warning banner. testers: WME user names (case-insensitive) who never get that banner (work builds, local fixes, PRs under test); edit the list here, no release needed. Release order: add the new fingerprint here BEFORE Greasy Fork serves the version, or its users see the banner until it is added."

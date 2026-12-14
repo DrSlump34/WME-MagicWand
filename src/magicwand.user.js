@@ -9,7 +9,7 @@
 // @name:he      WME MagicWand
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScyNCcgaGVpZ2h0PScyNCcgdmlld0JveD0nMCAwIDI0IDI0Jz48cGF0aCBkPSdNMy41IDIwLjUgTDE0IDEwJyBzdHJva2U9JyM2MDdkOGInIHN0cm9rZS13aWR0aD0nMi44JyBzdHJva2UtbGluZWNhcD0ncm91bmQnLz48cGF0aCBkPSdNMTcgMi4yIEwxOC4yIDUuMyBMMjEuMyA2LjUgTDE4LjIgNy43IEwxNyAxMC44IEwxNS44IDcuNyBMMTIuNyA2LjUgTDE1LjggNS4zIFonIGZpbGw9JyNmYjhjMDAnLz48cGF0aCBkPSdNNy41IDMgTDguMSA0LjYgTDkuNyA1LjIgTDguMSA1LjggTDcuNSA3LjQgTDYuOSA1LjggTDUuMyA1LjIgTDYuOSA0LjYgWicgZmlsbD0nI2ZiOGMwMCcvPjxwYXRoIGQ9J00yMCAxNC4yIEwyMC41IDE1LjUgTDIxLjggMTYgTDIwLjUgMTYuNSBMMjAgMTcuOCBMMTkuNSAxNi41IEwxOC4yIDE2IEwxOS41IDE1LjUgWicgZmlsbD0nIzYwN2Q4YicvPjwvc3ZnPg==
 // @namespace    http://en.advisor.travel/wme-magic-wand
-// @version      3.0.3
+// @version      3.0.4
 // @description  Click inside a lake, a forest or a field on the satellite imagery: the wand traces its outline and offers it as an area place. It also squares, simplifies, rotates, resizes and clones places. A rewrite for the WME SDK of WME MagicWand by WASD42.
 // @description:fr Cliquez dans un lac, une forêt ou un champ sur l'imagerie satellite : la baguette en trace le contour et le propose comme lieu de type zone. Elle met aussi les lieux d'équerre, les simplifie, les fait pivoter, les redimensionne et les clone. Réécriture pour le SDK de WME MagicWand de WASD42.
 // @description:de Im Satellitenbild in einen See, einen Wald oder ein Feld klicken: der Zauberstab zeichnet den Umriss und schlägt ihn als Flächen-Ort vor. Er macht Orte auch rechtwinklig, vereinfacht, dreht, skaliert und klont sie. Eine Neufassung für das WME-SDK von WME MagicWand von WASD42.
@@ -53,7 +53,7 @@
  *  https://github.com/openstreetmap/iD), as adapted by WASD42; the port below follows his version.
  *  The colour comparison (sRGB → CIE Lab, CIE94 distance) also follows his code.
  *
- *  What is new here: the WME SDK instead of W/OpenLayers (W is retired on 24/11/2026), an outline
+ *  What is new here: the WME SDK instead of W/OpenLayers (W is being retired), an outline
  *  traced exactly from the filled pixels instead of a concave hull, a live preview, and rotating
  *  and resizing by dragging on the map. See LICENSE.
  */
@@ -289,6 +289,7 @@
             lblBdTopo: 'Show BD TOPO outlines (France)',
             lblBdTopoHint: 'Vegetation, water and buildings from the IGN BD TOPO, drawn as dashed lines from zoom 16 (buildings from zoom 17). A guide to check your outline against the imagery: nothing is imported. Source accredited by Waze for display.',
             bdtopoEtat: 'BD TOPO: {n} outline(s) shown',
+            bdtopoMaj: 'IGN data updated up to {d}',
             bdtopoZoom: 'BD TOPO: zoom in (16 or more) to see the outlines',
             bdtopoErr: 'BD TOPO: not available ({e})',
             bdtopoTrop: 'BD TOPO: too many objects here, some are missing',
@@ -364,7 +365,7 @@
             hQuotaT: 'Hourly limit',
             hQuotaB: (e, m) => '<p>At most <b>' + m + ' scripted edits per sliding hour</b> and per editor (French scripts doctrine), whatever the tool: place created by the wand, outline replaced, Clone, Square, Simplify, Rotate, Resize, on one place or on a batch. What is left is shown in this tab, in the wand window and in the tool bar. No setting raises it.</p><p>One edit = one place changed between two saves, as WME saves it: several steps on the same place (arrow keys of Rotate, a clone and its categories) count once. An edit is reserved when the script writes it and counted when you save; leaving the page without saving gives the reservations back; an edit undone with Ctrl+Z stays reserved until its hour is over.</p>',
             hSrcT: 'Sources and data',
-            hSrcB: '<p><b>Imagery</b>: the wand reads the satellite imagery displayed by WME (provided by Google through WME), including the extra imagery layers you have turned on in WME (Pléiades, WorldView…), stacked as on screen; their tiles come from earthengine.googleapis.com. Inside the editor, on your click, it re-reads the tiles WME has just shown — same address, without cookies — around the click only, and only for the calculation: nothing is kept once the wand is stopped, and nothing reaches the map but the outline you accept.</p><p><b>Version check</b>: at start-up the script reads <code>version-min.json</code> from its GitHub repository (raw.githubusercontent.com) — a withdrawn version stops, an unpublished or modified one runs under a red warning banner; once a day it reads the version published on GreasyFork (update.greasyfork.org). These requests carry nothing but the request itself. To spare testers that banner, your WME user name is compared with their list on your computer only.</p><p>Nothing else leaves the browser. Credits: WASD42, the mapomatic fork and iD (next section).</p>',
+            hSrcB: '<p><b>Imagery</b>: the wand reads the satellite imagery displayed by WME (provided by Google through WME), including the extra imagery layers you have turned on in WME (Pléiades, WorldView…), stacked as on screen; their tiles come from earthengine.googleapis.com. Inside the editor, on your click, it re-reads the tiles WME has just shown — same address, without cookies — around the click only, and only for the calculation: nothing is kept once the wand is stopped, and nothing reaches the map but the outline you accept.</p><p><b>Version check</b>: at start-up the script reads <code>version-min.json</code> from its GitHub repository (raw.githubusercontent.com) — a withdrawn version stops, an unpublished or modified one runs under a red warning banner; once a day it reads the version published on GreasyFork (update.greasyfork.org). These requests carry nothing but the request itself. To spare testers that banner, your WME user name is compared with their list on your computer only.</p><p><b>BD TOPO</b> (off by default): when you tick it, the script sends the area of the map you are viewing to <b>data.geopf.fr</b> (IGN), without cookies, and draws the outlines it returns. Nothing is imported. The status line gives the IGN update date of the outlines shown.</p><p>Nothing else leaves the browser. Credits: WASD42, the mapomatic fork and iD (next section).</p>',
             remTitle: 'You remain responsible for your edits',
             remBody: '<p>WME MagicWand <b>proposes</b>: it never saves anything by itself.</p><p>Each outline, clone or shape change reaches WME as a pending edit. Check it on the map, then save it or undo it in WME.</p><p>What you save is your edit, just as if you had made it by hand.</p>',
             remNote: 'This reminder is shown once per browser; you can see it again from the script tab.',
@@ -466,8 +467,9 @@
             lblAllCats: 'Proposer toutes les catégories',
             lblAllCatsHint: 'Décoché\u00a0: seules les zones naturelles (forêt, lac, plage, parc…) sont proposées pour les nouveaux lieux.',
             lblBdTopo: 'Afficher les contours BD TOPO (France)',
-            lblBdTopoHint: 'Végétation, eau et bâti de la BD TOPO de l\'IGN, en tirets à partir du zoom 16 (le bâti à partir du zoom 17). Un repère pour vérifier ton tracé sur l\'imagerie : rien n\'est importé. Source accréditée par Waze pour l\'affichage.',
+            lblBdTopoHint: 'Végétation, eau et bâti de la BD TOPO de l\'IGN, en tirets à partir du zoom 16 (le bâti à partir du zoom 17). Un repère pour vérifier votre tracé sur l\'imagerie : rien n\'est importé. Source accréditée par Waze pour l\'affichage.',
             bdtopoEtat: 'BD TOPO : {n} contour(s) affiché(s)',
+            bdtopoMaj: 'données IGN mises à jour jusqu\'au {d}',
             bdtopoZoom: 'BD TOPO : zoome (16 ou plus) pour voir les contours',
             bdtopoErr: 'BD TOPO : indisponible ({e})',
             bdtopoTrop: 'BD TOPO : trop d\'objets ici, certains manquent',
@@ -543,7 +545,7 @@
             hQuotaT: 'Plafond horaire',
             hQuotaB: (e, m) => '<p>Au plus <b>' + m + ' éditions scriptées par heure glissante</b> et par éditeur (doctrine France des scripts), quel que soit l\'outil\u00a0: lieu créé à la baguette, contour remplacé, Cloner, D\'équerre, Simplifier, Pivoter, Redimensionner, sur un lieu ou sur un lot. Le reste est affiché dans cet onglet, dans la fenêtre de la baguette et dans la barre d\'outils. Aucun réglage ne le relève.</p><p>Une édition = un lieu modifié entre deux enregistrements, comme WME l\'enregistre\u00a0: plusieurs pas sur le même lieu (flèches de Pivoter, un clone et ses catégories) comptent une fois. Une édition est réservée quand le script l\'écrit et comptée à l\'enregistrement\u00a0; quitter la page sans enregistrer rend les réservations\u00a0; une édition annulée par Ctrl+Z reste réservée jusqu\'à la fin de son heure.</p>',
             hSrcT: 'Sources et données',
-            hSrcB: '<p><b>Imagerie</b>\u00a0: la baguette lit l\'imagerie satellite affichée par WME (fournie par Google à travers WME), y compris les imageries supplémentaires que vous avez allumées dans WME (Pléiades, WorldView…), empilées comme à l\'écran\u00a0; leurs tuiles viennent de earthengine.googleapis.com. Dans l\'éditeur, à votre clic, elle relit les tuiles que WME vient d\'afficher — même adresse, sans cookie —, autour du clic seulement et le temps du calcul\u00a0: rien n\'est gardé une fois la baguette arrêtée, et rien n\'entre dans la carte que le contour que vous acceptez.</p><p><b>Contrôle de version</b>\u00a0: au démarrage, le script lit <code>version-min.json</code> dans son dépôt GitHub (raw.githubusercontent.com) — une version retirée s\'arrête, une version non publiée ou modifiée tourne sous une bannière rouge d\'avertissement\u00a0; une fois par jour, il lit la version publiée sur GreasyFork (update.greasyfork.org). Ces requêtes n\'envoient rien d\'autre que la requête elle-même. Pour épargner cette bannière aux testeurs, votre pseudo WME est comparé à leur liste sur votre ordinateur seulement.</p><p>Rien d\'autre ne quitte le navigateur. Crédits\u00a0: WASD42, le fork de mapomatic et iD (section suivante).</p>',
+            hSrcB: '<p><b>Imagerie</b>\u00a0: la baguette lit l\'imagerie satellite affichée par WME (fournie par Google à travers WME), y compris les imageries supplémentaires que vous avez allumées dans WME (Pléiades, WorldView…), empilées comme à l\'écran\u00a0; leurs tuiles viennent de earthengine.googleapis.com. Dans l\'éditeur, à votre clic, elle relit les tuiles que WME vient d\'afficher — même adresse, sans cookie —, autour du clic seulement et le temps du calcul\u00a0: rien n\'est gardé une fois la baguette arrêtée, et rien n\'entre dans la carte que le contour que vous acceptez.</p><p><b>Contrôle de version</b>\u00a0: au démarrage, le script lit <code>version-min.json</code> dans son dépôt GitHub (raw.githubusercontent.com) — une version retirée s\'arrête, une version non publiée ou modifiée tourne sous une bannière rouge d\'avertissement\u00a0; une fois par jour, il lit la version publiée sur GreasyFork (update.greasyfork.org). Ces requêtes n\'envoient rien d\'autre que la requête elle-même. Pour épargner cette bannière aux testeurs, votre pseudo WME est comparé à leur liste sur votre ordinateur seulement.</p><p><b>BD TOPO</b> (décochée par défaut)\u00a0: si vous la cochez, le script envoie l\'emprise de la carte affichée à <b>data.geopf.fr</b> (IGN), sans cookie, et dessine les contours renvoyés. Rien n\'est importé. La ligne d\'état donne la date de mise à jour IGN des contours affichés.</p><p>Rien d\'autre ne quitte le navigateur. Crédits\u00a0: WASD42, le fork de mapomatic et iD (section suivante).</p>',
             remTitle: 'Vous restez responsable de vos éditions',
             remBody: '<p>WME MagicWand <b>propose</b>\u00a0: il n\'enregistre jamais rien lui\u2011même.</p><p>Chaque contour, clone ou retouche de forme arrive dans WME comme une modification en attente. Relisez\u2011la sur la carte, puis enregistrez\u2011la ou annulez\u2011la dans WME.</p><p>Ce que vous enregistrez est votre édition, comme si vous l\'aviez faite à la main.</p>',
             remNote: 'Ce rappel s\'affiche une fois par navigateur\u00a0; il se revoit depuis l\'onglet du script.',
@@ -645,8 +647,9 @@
             lblAllCats: 'Alle Kategorien anbieten',
             lblAllCatsHint: 'Aus: Für neue Orte werden nur Naturflächen (Wald, See, Strand, Park…) angeboten.',
             lblBdTopo: 'BD-TOPO-Umrisse anzeigen (Frankreich)',
-            lblBdTopoHint: 'Vegetation, Gewässer und Gebäude aus der BD TOPO des IGN, gepunktet ab Zoom 16. Eine Orientierung, um deinen Umriss am Luftbild zu prüfen: Es wird nichts importiert. Von Waze für die Anzeige akkreditierte Quelle.',
+            lblBdTopoHint: 'Vegetation, Gewässer und Gebäude aus der BD TOPO des IGN, gepunktet ab Zoom 16. Eine Orientierung, um Ihren Umriss am Luftbild zu prüfen: Es wird nichts importiert. Von Waze für die Anzeige akkreditierte Quelle.',
             bdtopoEtat: 'BD TOPO: {n} Umriss(e) angezeigt',
+            bdtopoMaj: 'IGN-Daten aktualisiert bis {d}',
             bdtopoZoom: 'BD TOPO: hineinzoomen (16 oder mehr), um die Umrisse zu sehen',
             bdtopoErr: 'BD TOPO: nicht verfügbar ({e})',
             bdtopoTrop: 'BD TOPO: zu viele Objekte hier, einige fehlen',
@@ -655,7 +658,7 @@
             lblMargin: 'Erlaubte Überlappung mit einem Nachbarn (m)',
             lblLock: "Sperre der erstellten Orte",
             lockDefault: "WME-Standard",
-            lblLockHint: "Sperrstufe für einen mit dem Zauberstab erstellten Ort, höchstens dein eigener Rang. Klonen, Ersetzen und Erweitern ändern sie nicht.",
+            lblLockHint: "Sperrstufe für einen mit dem Zauberstab erstellten Ort, höchstens Ihr eigener Rang. Klonen, Ersetzen und Erweitern ändern sie nicht.",
             lockErr: m => "Ort erstellt, aber die Sperre konnte nicht gesetzt werden: " + m,
             lblMarginHint: 'So weit darf die Fläche in einen Nachbarort hineinreichen, für eine saubere gemeinsame Grenze, aber nie mehr als die Hälfte seiner Tiefe: ein kleiner Ort wird nie ganz überdeckt. 0: keine Überlappung.',
             inPlace: n => n ? 'Dieser Klick liegt in „' + n + '“, einem Ort derselben Kategorie: nichts wird gezeichnet.' : 'Dieser Klick liegt in einem Ort derselben Kategorie: nichts wird gezeichnet.',
@@ -722,7 +725,7 @@
             hQuotaT: 'Stundenlimit',
             hQuotaB: (e, m) => '<p>Höchstens <b>' + m + ' Skript-Bearbeitungen pro gleitender Stunde</b> und Editor (Skript-Doktrin Frankreich), gleich mit welchem Werkzeug: mit dem Zauberstab angelegter Ort, ersetzter Umriss, Klonen, Begradigen, Vereinfachen, Drehen, Skalieren, für einen Ort oder einen Stapel. Der Rest wird in diesem Tab, im Fenster des Zauberstabs und in der Werkzeugleiste angezeigt. Keine Einstellung hebt ihn an.</p><p>Eine Bearbeitung = ein zwischen zwei Speichervorgängen geänderter Ort, so wie WME speichert: mehrere Schritte am selben Ort (Pfeiltasten beim Drehen, ein Klon und seine Kategorien) zählen einmal. Eine Bearbeitung wird beim Schreiben reserviert und beim Speichern gezählt; wer die Seite ohne Speichern verlässt, erhält die Reservierungen zurück; eine mit Strg+Z rückgängig gemachte Bearbeitung bleibt bis zum Ende ihrer Stunde reserviert.</p>',
             hSrcT: 'Quellen und Daten',
-            hSrcB: '<p><b>Bilder</b>: der Zauberstab liest das von WME angezeigte Satellitenbild (von Google über WME bereitgestellt), einschließlich der zusätzlichen Bildebenen, die Sie in WME eingeschaltet haben (Pléiades, WorldView…), so übereinander gelegt wie auf dem Bildschirm; deren Kacheln kommen von earthengine.googleapis.com. Im Editor, bei Ihrem Klick, liest er die Kacheln erneut, die WME gerade angezeigt hat — gleiche Adresse, ohne Cookies —, nur um den Klick und nur für die Berechnung: nach dem Ausschalten des Zauberstabs wird nichts behalten, und nur der Umriss, den Sie annehmen, gelangt in die Karte.</p><p><b>Versionsprüfung</b>: beim Start liest das Skript <code>version-min.json</code> aus seinem GitHub-Repository (raw.githubusercontent.com) — eine zurückgezogene Version hält an, eine unveröffentlichte oder veränderte läuft unter einem roten Warnbanner; einmal am Tag liest es die auf GreasyFork veröffentlichte Version (update.greasyfork.org). Diese Anfragen übertragen nichts außer der Anfrage selbst. Damit Tester dieses Banner nicht sehen, wird Ihr WME-Benutzername nur auf Ihrem Rechner mit ihrer Liste verglichen.</p><p>Sonst verlässt nichts den Browser. Danksagung: WASD42, der Fork von mapomatic und iD (nächster Abschnitt).</p>',
+            hSrcB: '<p><b>Bilder</b>: der Zauberstab liest das von WME angezeigte Satellitenbild (von Google über WME bereitgestellt), einschließlich der zusätzlichen Bildebenen, die Sie in WME eingeschaltet haben (Pléiades, WorldView…), so übereinander gelegt wie auf dem Bildschirm; deren Kacheln kommen von earthengine.googleapis.com. Im Editor, bei Ihrem Klick, liest er die Kacheln erneut, die WME gerade angezeigt hat — gleiche Adresse, ohne Cookies —, nur um den Klick und nur für die Berechnung: nach dem Ausschalten des Zauberstabs wird nichts behalten, und nur der Umriss, den Sie annehmen, gelangt in die Karte.</p><p><b>Versionsprüfung</b>: beim Start liest das Skript <code>version-min.json</code> aus seinem GitHub-Repository (raw.githubusercontent.com) — eine zurückgezogene Version hält an, eine unveröffentlichte oder veränderte läuft unter einem roten Warnbanner; einmal am Tag liest es die auf GreasyFork veröffentlichte Version (update.greasyfork.org). Diese Anfragen übertragen nichts außer der Anfrage selbst. Damit Tester dieses Banner nicht sehen, wird Ihr WME-Benutzername nur auf Ihrem Rechner mit ihrer Liste verglichen.</p><p><b>BD TOPO</b> (standardmäßig aus): Wenn Sie sie einschalten, sendet das Skript den angezeigten Kartenausschnitt ohne Cookies an <b>data.geopf.fr</b> (IGN) und zeichnet die zurückgegebenen Umrisse. Es wird nichts importiert. Die Statuszeile nennt das IGN-Aktualisierungsdatum der angezeigten Umrisse.</p><p>Sonst verlässt nichts den Browser. Danksagung: WASD42, der Fork von mapomatic und iD (nächster Abschnitt).</p>',
             remTitle: 'Sie bleiben für Ihre Bearbeitungen verantwortlich',
             remBody: '<p>WME MagicWand <b>schlägt vor</b>: es speichert nie selbst etwas.</p><p>Jeder Umriss, jeder Klon und jede Formänderung kommt in WME als ausstehende Änderung an. Prüfen Sie sie auf der Karte, dann speichern Sie sie in WME oder machen Sie sie dort rückgängig.</p><p>Was Sie speichern, ist Ihre Bearbeitung, als hätten Sie sie von Hand gemacht.</p>',
             remNote: 'Dieser Hinweis erscheint einmal pro Browser; im Skript\u2011Tab können Sie ihn erneut ansehen.',
@@ -824,8 +827,9 @@
             lblAllCats: 'Ofrecer todas las categorías',
             lblAllCatsHint: 'Desactivado: para los lugares nuevos solo se ofrecen zonas naturales (bosque, lago, playa, parque…).',
             lblBdTopo: 'Mostrar los contornos BD TOPO (Francia)',
-            lblBdTopoHint: 'Vegetación, agua y edificios de la BD TOPO del IGN, en punteado a partir del zoom 16. Una referencia para comprobar tu contorno sobre las imágenes: no se importa nada. Fuente acreditada por Waze para la visualización.',
+            lblBdTopoHint: 'Vegetación, agua y edificios de la BD TOPO del IGN, en punteado a partir del zoom 16. Una referencia para comprobar su contorno sobre las imágenes: no se importa nada. Fuente acreditada por Waze para la visualización.',
             bdtopoEtat: 'BD TOPO: {n} contorno(s) mostrado(s)',
+            bdtopoMaj: 'datos del IGN actualizados hasta el {d}',
             bdtopoZoom: 'BD TOPO: acerca el mapa (16 o más) para ver los contornos',
             bdtopoErr: 'BD TOPO: no disponible ({e})',
             bdtopoTrop: 'BD TOPO: demasiados objetos aquí, faltan algunos',
@@ -834,7 +838,7 @@
             lblMargin: 'Solapamiento tolerado con un vecino (m)',
             lblLock: "Bloqueo de los lugares creados",
             lockDefault: "El de WME",
-            lblLockHint: "Nivel de bloqueo del lugar creado con la varita, limitado a tu propio rango. Clonar, Reemplazar y Ampliar no lo cambian.",
+            lblLockHint: "Nivel de bloqueo del lugar creado con la varita, limitado a su propio rango. Clonar, Reemplazar y Ampliar no lo cambian.",
             lockErr: m => "Lugar creado, pero no se pudo poner su bloqueo: " + m,
             lblMarginHint: 'La zona puede invadir un lugar vecino hasta esta distancia, para un límite común limpio, pero nunca más de la mitad de su profundidad: un lugar pequeño nunca queda cubierto entero. 0: ningún solapamiento.',
             inPlace: n => n ? 'Este clic cae dentro de «' + n + '», un lugar de la misma categoría: no se traza nada.' : 'Este clic cae dentro de un lugar de la misma categoría: no se traza nada.',
@@ -901,7 +905,7 @@
             hQuotaT: 'Límite por hora',
             hQuotaB: (e, m) => '<p>Como máximo <b>' + m + ' ediciones del script por hora móvil</b> y por editor (doctrina de scripts de Francia), sea cual sea la herramienta: lugar creado con la varita, contorno reemplazado, Clonar, Escuadrar, Simplificar, Girar, Redimensionar, en un lugar o en un lote. Lo que queda se muestra en esta pestaña, en la ventana de la varita y en la barra de herramientas. Ningún ajuste lo sube.</p><p>Una edición = un lugar modificado entre dos guardados, como lo guarda WME: varios pasos sobre el mismo lugar (flechas de Girar, un clon y sus categorías) cuentan una vez. Una edición se reserva cuando el script la escribe y se cuenta al guardar; salir de la página sin guardar devuelve las reservas; una edición deshecha con Ctrl+Z sigue reservada hasta que acabe su hora.</p>',
             hSrcT: 'Fuentes y datos',
-            hSrcB: '<p><b>Imágenes</b>: la varita lee la imagen satelital que muestra WME (proporcionada por Google a través de WME), incluidas las capas de imágenes adicionales que haya activado en WME (Pléiades, WorldView…), superpuestas como en pantalla; sus teselas vienen de earthengine.googleapis.com. Dentro del editor, con su clic, vuelve a leer las teselas que WME acaba de mostrar — misma dirección, sin cookies —, solo alrededor del clic y solo para el cálculo: nada se guarda una vez apagada la varita, y al mapa solo llega el contorno que usted acepta.</p><p><b>Control de versión</b>: al arrancar, el script lee <code>version-min.json</code> en su repositorio de GitHub (raw.githubusercontent.com) — una versión retirada se detiene; una no publicada o alterada funciona bajo un aviso rojo; una vez al día lee la versión publicada en GreasyFork (update.greasyfork.org). Estas peticiones no envían nada más que la propia petición. Para ahorrar ese aviso a los probadores, su nombre de usuario de WME se compara con su lista solo en su ordenador.</p><p>Nada más sale del navegador. Créditos: WASD42, el fork de mapomatic e iD (sección siguiente).</p>',
+            hSrcB: '<p><b>Imágenes</b>: la varita lee la imagen satelital que muestra WME (proporcionada por Google a través de WME), incluidas las capas de imágenes adicionales que haya activado en WME (Pléiades, WorldView…), superpuestas como en pantalla; sus teselas vienen de earthengine.googleapis.com. Dentro del editor, con su clic, vuelve a leer las teselas que WME acaba de mostrar — misma dirección, sin cookies —, solo alrededor del clic y solo para el cálculo: nada se guarda una vez apagada la varita, y al mapa solo llega el contorno que usted acepta.</p><p><b>Control de versión</b>: al arrancar, el script lee <code>version-min.json</code> en su repositorio de GitHub (raw.githubusercontent.com) — una versión retirada se detiene; una no publicada o alterada funciona bajo un aviso rojo; una vez al día lee la versión publicada en GreasyFork (update.greasyfork.org). Estas peticiones no envían nada más que la propia petición. Para ahorrar ese aviso a los probadores, su nombre de usuario de WME se compara con su lista solo en su ordenador.</p><p><b>BD TOPO</b> (desactivada por defecto): si la activa, el script envía la zona del mapa visible a <b>data.geopf.fr</b> (IGN), sin cookies, y dibuja los contornos devueltos. No se importa nada. La línea de estado indica la fecha de actualización del IGN de los contornos mostrados.</p><p>Nada más sale del navegador. Créditos: WASD42, el fork de mapomatic e iD (sección siguiente).</p>',
             remTitle: 'Usted sigue siendo responsable de sus ediciones',
             remBody: '<p>WME MagicWand <b>propone</b>: nunca guarda nada por sí mismo.</p><p>Cada contorno, clon o cambio de forma llega a WME como una edición pendiente. Revísela en el mapa y luego guárdela o deshágala en WME.</p><p>Lo que usted guarda es su edición, como si la hubiera hecho a mano.</p>',
             remNote: 'Este aviso se muestra una vez por navegador; puede volver a verlo desde la pestaña del script.',
@@ -990,7 +994,7 @@
             hAlgoT: 'Confronto dei colori',
             hAlgoB: e => '<p><b>Distanza di colore (per canale)</b> confronta rosso, verde e blu separatamente e tiene la maggiore delle tre differenze. Semplice e prevedibile: è l\'impostazione predefinita e, nelle nostre prove, la più facile da regolare — il contorno restava stabile su un tratto più ampio del cursore.</p><p><b>Somiglianza per l\'occhio (CIE94)</b> converte i colori nello spazio CIE Lab, costruito su come l\'occhio li percepisce, e misura la differenza CIE94. La sua scala è riportata su quella della distanza di colore (× ' + e + ', misurato): la stessa tolleranza abbraccia più o meno la stessa estensione con i due metodi. Da tentare quando la distanza di colore non separa bene l\'area da ciò che la circonda.</p><p>La <b>smussatura</b> media prima ogni pixel con i vicini: cancella la trama degli alberi o delle colture. Cambiare metodo o smussatura rifà l\'analisi dell\'ultimo clic.</p>',
             hToolsT: 'Strumenti di forma',
-            hToolsB: '<p>Seleziona uno o più luoghi: una barra di <b>strumenti di forma</b> galleggia sulla mappa, appena sopra.</p><table class="wmw-help-table"><tr><td>&#x29C9;</td><td>Clona: una copia accanto, mai sull\'originale né su un altro luogo di tipo area, con le stesse categorie; senza nome, con il blocco dell\'originale limitato al tuo livello.</td></tr><tr><td>&#x221F;</td><td>In squadra: gli angoli vicini a 90° o 180° diventano esatti (soglia qui sopra).</td></tr><tr><td>&#x2248;</td><td>Semplifica: toglie i punti che non aggiungono nulla (impostazione Semplificazione qui sopra).</td></tr><tr><td>&#x27F3;</td><td>Ruota: trascina sulla mappa attorno al luogo. <kbd>Maiusc</kbd>: passi di 15°.</td></tr><tr><td>&#x2922;</td><td>Ridimensiona: allontanati dal centro o avvicinati.</td></tr></table><p>Ogni azione è un passo della cronologia di annullamento di WME.</p>',
+            hToolsB: '<p>Seleziona uno o più luoghi: una barra di <b>strumenti di forma</b> galleggia sulla mappa, appena sopra.</p><table class="wmw-help-table"><tr><td>&#x29C9;</td><td>Clona: una copia accanto, mai sull\'originale né su un altro luogo di tipo area, con le stesse categorie; senza nome, con il blocco dell\'originale limitato al suo livello.</td></tr><tr><td>&#x221F;</td><td>In squadra: gli angoli vicini a 90° o 180° diventano esatti (soglia qui sopra).</td></tr><tr><td>&#x2248;</td><td>Semplifica: toglie i punti che non aggiungono nulla (impostazione Semplificazione qui sopra).</td></tr><tr><td>&#x27F3;</td><td>Ruota: trascina sulla mappa attorno al luogo. <kbd>Maiusc</kbd>: passi di 15°.</td></tr><tr><td>&#x2922;</td><td>Ridimensiona: allontanati dal centro o avvicinati.</td></tr></table><p>Ogni azione è un passo della cronologia di annullamento di WME.</p>',
             hKeysT: 'Tastiera',
             hKeysB: '<p>Sette scorciatoie sono elencate <b>senza tasti</b> in Impostazioni › Scorciatoie da tastiera, per non toglierne a un altro script. Assegna lì quelle che vuoi.</p><p>La scorciatoia «al centro della mappa» avvia la bacchetta al centro della vista: basta la tastiera. In Ruota o Ridimensiona, le frecce ruotano o scalano il luogo selezionato passo dopo passo.</p>',
             hCredT: 'Riconoscimenti',
@@ -1003,8 +1007,9 @@
             lblAllCats: 'Proponi tutte le categorie',
             lblAllCatsHint: 'Disattivato: per i nuovi luoghi sono proposte solo le aree naturali (bosco, lago, spiaggia, parco…).',
             lblBdTopo: 'Mostra i contorni BD TOPO (Francia)',
-            lblBdTopoHint: 'Vegetazione, acqua ed edifici della BD TOPO dell\'IGN, tratteggiati a partire dallo zoom 16. Un riferimento per verificare il tuo contorno sulle immagini: non viene importato nulla. Fonte accreditata da Waze per la visualizzazione.',
+            lblBdTopoHint: 'Vegetazione, acqua ed edifici della BD TOPO dell\'IGN, tratteggiati a partire dallo zoom 16. Un riferimento per verificare il suo contorno sulle immagini: non viene importato nulla. Fonte accreditata da Waze per la visualizzazione.',
             bdtopoEtat: 'BD TOPO: {n} contorno/i mostrato/i',
+            bdtopoMaj: 'dati IGN aggiornati fino al {d}',
             bdtopoZoom: 'BD TOPO: ingrandisci (16 o più) per vedere i contorni',
             bdtopoErr: 'BD TOPO: non disponibile ({e})',
             bdtopoTrop: 'BD TOPO: troppi oggetti qui, alcuni mancano',
@@ -1013,7 +1018,7 @@
             lblMargin: 'Sovrapposizione tollerata con un vicino (m)',
             lblLock: "Blocco dei luoghi creati",
             lockDefault: "Quello di WME",
-            lblLockHint: "Livello di blocco dato al luogo creato con la bacchetta, limitato al tuo grado. Clona, Sostituisci e Amplia non lo cambiano.",
+            lblLockHint: "Livello di blocco dato al luogo creato con la bacchetta, limitato al suo grado. Clona, Sostituisci e Amplia non lo cambiano.",
             lockErr: m => "Luogo creato, ma non è stato possibile impostarne il blocco: " + m,
             lblMarginHint: 'La zona può sconfinare fin qui in un luogo vicino, per un confine comune pulito, ma mai oltre la metà della sua profondità: un luogo piccolo non viene mai coperto per intero. 0: nessuna sovrapposizione.',
             inPlace: n => n ? 'Questo clic cade dentro «' + n + '», un luogo della stessa categoria: non viene tracciato nulla.' : 'Questo clic cade dentro un luogo della stessa categoria: non viene tracciato nulla.',
@@ -1080,7 +1085,7 @@
             hQuotaT: 'Limite orario',
             hQuotaB: (e, m) => '<p>Al massimo <b>' + m + ' modifiche dello script per ora mobile</b> e per editor (dottrina degli script per la Francia), qualunque sia lo strumento: luogo creato con la bacchetta, contorno sostituito, Clona, Squadra, Semplifica, Ruota, Ridimensiona, su un luogo o su un lotto. Il resto è mostrato in questa scheda, nella finestra della bacchetta e nella barra degli strumenti. Nessuna impostazione lo alza.</p><p>Una modifica = un luogo cambiato tra due salvataggi, come lo salva WME: più passi sullo stesso luogo (frecce di Ruota, un clone e le sue categorie) contano una volta. Una modifica è riservata quando lo script la scrive e contata al salvataggio; lasciare la pagina senza salvare restituisce le riserve; una modifica annullata con Ctrl+Z resta riservata fino alla fine della sua ora.</p>',
             hSrcT: 'Fonti e dati',
-            hSrcB: '<p><b>Immagini</b>: la bacchetta legge le immagini satellitari mostrate da WME (fornite da Google tramite WME), compresi i livelli di immagini aggiuntivi che hai acceso in WME (Pléiades, WorldView…), sovrapposti come sullo schermo; le loro tessere vengono da earthengine.googleapis.com. Nell\'editor, al tuo clic, rilegge le tessere che WME ha appena mostrato — stesso indirizzo, senza cookie —, solo attorno al clic e solo per il calcolo: nulla è conservato una volta spenta la bacchetta, e nella mappa entra solo il contorno che accetti.</p><p><b>Controllo della versione</b>: all\'avvio lo script legge <code>version-min.json</code> nel suo repository GitHub (raw.githubusercontent.com) — una versione ritirata si ferma; una non pubblicata o alterata funziona sotto un avviso rosso; una volta al giorno legge la versione pubblicata su GreasyFork (update.greasyfork.org). Queste richieste non inviano nient\'altro che la richiesta stessa. Per risparmiare quell\'avviso ai tester, il tuo nome utente WME è confrontato con il loro elenco solo sul tuo computer.</p><p>Nient\'altro lascia il browser. Riconoscimenti: WASD42, il fork di mapomatic e iD (sezione successiva).</p>',
+            hSrcB: '<p><b>Immagini</b>: la bacchetta legge le immagini satellitari mostrate da WME (fornite da Google tramite WME), compresi i livelli di immagini aggiuntivi che hai acceso in WME (Pléiades, WorldView…), sovrapposti come sullo schermo; le loro tessere vengono da earthengine.googleapis.com. Nell\'editor, al suo clic, rilegge le tessere che WME ha appena mostrato — stesso indirizzo, senza cookie —, solo attorno al clic e solo per il calcolo: nulla è conservato una volta spenta la bacchetta, e nella mappa entra solo il contorno che accetti.</p><p><b>Controllo della versione</b>: all\'avvio lo script legge <code>version-min.json</code> nel suo repository GitHub (raw.githubusercontent.com) — una versione ritirata si ferma; una non pubblicata o alterata funziona sotto un avviso rosso; una volta al giorno legge la versione pubblicata su GreasyFork (update.greasyfork.org). Queste richieste non inviano nient\'altro che la richiesta stessa. Per risparmiare quell\'avviso ai tester, il suo nome utente WME è confrontato con il loro elenco solo sul suo computer.</p><p><b>BD TOPO</b> (disattivata di default): se la attiva, lo script invia l\'area della mappa visualizzata a <b>data.geopf.fr</b> (IGN), senza cookie, e disegna i contorni restituiti. Non viene importato nulla. La riga di stato indica la data di aggiornamento IGN dei contorni mostrati.</p><p>Nient\'altro lascia il browser. Riconoscimenti: WASD42, il fork di mapomatic e iD (sezione successiva).</p>',
             remTitle: 'Resta responsabile delle sue modifiche',
             remBody: '<p>WME MagicWand <b>propone</b>: non salva mai nulla da solo.</p><p>Ogni contorno, clone o modifica di forma arriva in WME come modifica in sospeso. La controlli sulla mappa, poi la salvi o la annulli in WME.</p><p>Ciò che salva è una sua modifica, come se l\'avesse fatta a mano.</p>',
             remNote: 'Questo promemoria compare una volta per browser; può rivederlo dalla scheda dello script.',
@@ -1184,6 +1189,7 @@
             lblBdTopo: 'Mostrar os contornos BD TOPO (França)',
             lblBdTopoHint: 'Vegetação, água e edificações da BD TOPO do IGN, pontilhados a partir do zoom 16. Uma referência para conferir seu contorno nas imagens: nada é importado. Fonte credenciada pelo Waze para exibição.',
             bdtopoEtat: 'BD TOPO: {n} contorno(s) exibido(s)',
+            bdtopoMaj: 'dados do IGN atualizados até {d}',
             bdtopoZoom: 'BD TOPO: aproxime (16 ou mais) para ver os contornos',
             bdtopoErr: 'BD TOPO: indisponível ({e})',
             bdtopoTrop: 'BD TOPO: objetos demais aqui, alguns estão faltando',
@@ -1259,7 +1265,7 @@
             hQuotaT: 'Limite por hora',
             hQuotaB: (e, m) => '<p>No máximo <b>' + m + ' edições do script por hora móvel</b> e por editor (doutrina de scripts da França), seja qual for a ferramenta: lugar criado com a varinha, contorno substituído, Clonar, Esquadrar, Simplificar, Girar, Redimensionar, em um lugar ou em um lote. O que resta aparece nesta aba, na janela da varinha e na barra de ferramentas. Nenhuma configuração o aumenta.</p><p>Uma edição = um lugar alterado entre dois salvamentos, como o WME salva: vários passos no mesmo lugar (setas de Girar, um clone e suas categorias) contam uma vez. Uma edição é reservada quando o script a escreve e contada ao salvar; sair da página sem salvar devolve as reservas; uma edição desfeita com Ctrl+Z continua reservada até o fim da sua hora.</p>',
             hSrcT: 'Fontes e dados',
-            hSrcB: '<p><b>Imagens</b>: a varinha lê a imagem de satélite exibida pelo WME (fornecida pelo Google através do WME), incluindo as camadas de imagens extras que você ativou no WME (Pléiades, WorldView…), sobrepostas como na tela; os blocos delas vêm de earthengine.googleapis.com. No editor, no seu clique, ela relê os blocos que o WME acabou de exibir — mesmo endereço, sem cookies —, só em volta do clique e só para o cálculo: nada é guardado depois que a varinha é desligada, e só o contorno que você aceita entra no mapa.</p><p><b>Verificação de versão</b>: ao iniciar, o script lê <code>version-min.json</code> no seu repositório do GitHub (raw.githubusercontent.com) — uma versão retirada para; uma não publicada ou alterada funciona sob um aviso vermelho; uma vez por dia lê a versão publicada no GreasyFork (update.greasyfork.org). Essas requisições não enviam nada além da própria requisição. Para poupar os testadores desse aviso, seu nome de usuário do WME é comparado com a lista deles só no seu computador.</p><p>Nada mais sai do navegador. Créditos: WASD42, o fork de mapomatic e iD (seção seguinte).</p>',
+            hSrcB: '<p><b>Imagens</b>: a varinha lê a imagem de satélite exibida pelo WME (fornecida pelo Google através do WME), incluindo as camadas de imagens extras que você ativou no WME (Pléiades, WorldView…), sobrepostas como na tela; os blocos delas vêm de earthengine.googleapis.com. No editor, no seu clique, ela relê os blocos que o WME acabou de exibir — mesmo endereço, sem cookies —, só em volta do clique e só para o cálculo: nada é guardado depois que a varinha é desligada, e só o contorno que você aceita entra no mapa.</p><p><b>Verificação de versão</b>: ao iniciar, o script lê <code>version-min.json</code> no seu repositório do GitHub (raw.githubusercontent.com) — uma versão retirada para; uma não publicada ou alterada funciona sob um aviso vermelho; uma vez por dia lê a versão publicada no GreasyFork (update.greasyfork.org). Essas requisições não enviam nada além da própria requisição. Para poupar os testadores desse aviso, seu nome de usuário do WME é comparado com a lista deles só no seu computador.</p><p><b>BD TOPO</b> (desligada por padrão): se você a ativar, o script envia a área do mapa exibida para <b>data.geopf.fr</b> (IGN), sem cookies, e desenha os contornos retornados. Nada é importado. A linha de status mostra a data de atualização do IGN dos contornos exibidos.</p><p>Nada mais sai do navegador. Créditos: WASD42, o fork de mapomatic e iD (seção seguinte).</p>',
             remTitle: 'Você continua responsável pelas suas edições',
             remBody: '<p>O WME MagicWand <b>propõe</b>: ele nunca salva nada sozinho.</p><p>Cada contorno, clone ou mudança de forma chega ao WME como uma edição pendente. Confira no mapa e depois salve ou desfaça no WME.</p><p>O que você salva é a sua edição, como se a tivesse feito à mão.</p>',
             remNote: 'Este lembrete aparece uma vez por navegador; você pode revê\u2011lo na aba do script.',
@@ -1361,8 +1367,9 @@
             lblAllCats: 'Propor todas as categorias',
             lblAllCatsHint: 'Desligado: para locais novos, só são propostas zonas naturais (floresta, lago, praia, parque…).',
             lblBdTopo: 'Mostrar os contornos BD TOPO (França)',
-            lblBdTopoHint: 'Vegetação, água e edifícios da BD TOPO do IGN, a ponteado a partir do zoom 16. Uma referência para verificar o teu contorno nas imagens: nada é importado. Fonte acreditada pelo Waze para visualização.',
+            lblBdTopoHint: 'Vegetação, água e edifícios da BD TOPO do IGN, a ponteado a partir do zoom 16. Uma referência para verificar o seu contorno nas imagens: nada é importado. Fonte acreditada pelo Waze para visualização.',
             bdtopoEtat: 'BD TOPO: {n} contorno(s) mostrado(s)',
+            bdtopoMaj: 'dados do IGN atualizados até {d}',
             bdtopoZoom: 'BD TOPO: aproxima (16 ou mais) para ver os contornos',
             bdtopoErr: 'BD TOPO: indisponível ({e})',
             bdtopoTrop: 'BD TOPO: demasiados objetos aqui, faltam alguns',
@@ -1438,7 +1445,7 @@
             hQuotaT: 'Limite por hora',
             hQuotaB: (e, m) => '<p>No máximo <b>' + m + ' edições do script por hora móvel</b> e por editor (doutrina de scripts de França), seja qual for a ferramenta: local criado com a varinha, contorno substituído, Clonar, Esquadriar, Simplificar, Rodar, Redimensionar, num local ou num lote. O que resta é apresentado neste separador, na janela da varinha e na barra de ferramentas. Nenhuma definição o aumenta.</p><p>Uma edição = um local alterado entre duas gravações, como o WME grava: vários passos no mesmo local (setas de Rodar, um clone e as suas categorias) contam uma vez. Uma edição é reservada quando o script a escreve e contada ao gravar; sair da página sem gravar devolve as reservas; uma edição anulada com Ctrl+Z continua reservada até ao fim da sua hora.</p>',
             hSrcT: 'Fontes e dados',
-            hSrcB: '<p><b>Imagens</b>: a varinha lê a imagem de satélite apresentada pelo WME (fornecida pela Google através do WME), incluindo as camadas de imagens adicionais que ativou no WME (Pléiades, WorldView…), sobrepostas como no ecrã; os mosaicos delas vêm de earthengine.googleapis.com. No editor, ao seu clique, volta a ler os mosaicos que o WME acabou de apresentar — mesmo endereço, sem cookies —, só à volta do clique e só para o cálculo: nada é guardado depois de a varinha ser desligada, e só o contorno que aceita entra no mapa.</p><p><b>Verificação de versão</b>: ao arrancar, o script lê <code>version-min.json</code> no seu repositório do GitHub (raw.githubusercontent.com) — uma versão retirada para; uma não publicada ou alterada funciona sob um aviso vermelho; uma vez por dia lê a versão publicada no GreasyFork (update.greasyfork.org). Estes pedidos não enviam nada além do próprio pedido. Para poupar os testadores a esse aviso, o seu nome de utilizador do WME é comparado com a lista deles apenas no seu computador.</p><p>Nada mais sai do navegador. Créditos: WASD42, o fork de mapomatic e iD (secção seguinte).</p>',
+            hSrcB: '<p><b>Imagens</b>: a varinha lê a imagem de satélite apresentada pelo WME (fornecida pela Google através do WME), incluindo as camadas de imagens adicionais que ativou no WME (Pléiades, WorldView…), sobrepostas como no ecrã; os mosaicos delas vêm de earthengine.googleapis.com. No editor, ao seu clique, volta a ler os mosaicos que o WME acabou de apresentar — mesmo endereço, sem cookies —, só à volta do clique e só para o cálculo: nada é guardado depois de a varinha ser desligada, e só o contorno que aceita entra no mapa.</p><p><b>Verificação de versão</b>: ao arrancar, o script lê <code>version-min.json</code> no seu repositório do GitHub (raw.githubusercontent.com) — uma versão retirada para; uma não publicada ou alterada funciona sob um aviso vermelho; uma vez por dia lê a versão publicada no GreasyFork (update.greasyfork.org). Estes pedidos não enviam nada além do próprio pedido. Para poupar os testadores a esse aviso, o seu nome de utilizador do WME é comparado com a lista deles apenas no seu computador.</p><p><b>BD TOPO</b> (desligada por predefinição): se a ativar, o script envia a área do mapa visível para <b>data.geopf.fr</b> (IGN), sem cookies, e desenha os contornos devolvidos. Nada é importado. A linha de estado indica a data de atualização do IGN dos contornos mostrados.</p><p>Nada mais sai do navegador. Créditos: WASD42, o fork de mapomatic e iD (secção seguinte).</p>',
             remTitle: 'Continua responsável pelas suas edições',
             remBody: '<p>O WME MagicWand <b>propõe</b>: nunca guarda nada sozinho.</p><p>Cada contorno, clone ou alteração de forma chega ao WME como uma edição pendente. Verifique\u2011a no mapa e depois guarde\u2011a ou anule\u2011a no WME.</p><p>O que guarda é a sua edição, como se a tivesse feito à mão.</p>',
             remNote: 'Este lembrete aparece uma vez por navegador; pode voltar a vê\u2011lo no separador do script.',
@@ -1542,6 +1549,7 @@
             lblBdTopo: 'הצג קווי מתאר של BD TOPO (צרפת)',
             lblBdTopoHint: 'צמחייה, מים ומבנים מתוך BD TOPO של IGN, בקו מנוקד מזום 16. נקודת ייחוס לבדיקת קו המתאר שלך מול התצלום: שום דבר אינו מיובא. מקור מאושר על ידי Waze לתצוגה.',
             bdtopoEtat: 'BD TOPO: מוצגים {n} קווי מתאר',
+            bdtopoMaj: 'נתוני IGN עודכנו עד {d}',
             bdtopoZoom: 'BD TOPO: התקרב (16 ומעלה) כדי לראות את קווי המתאר',
             bdtopoErr: 'BD TOPO: לא זמין ({e})',
             bdtopoTrop: 'BD TOPO: יותר מדי עצמים כאן, חלקם חסרים',
@@ -1617,7 +1625,7 @@
             hQuotaT: 'מגבלה שעתית',
             hQuotaB: (e, m) => '<p>לכל היותר <b>' + m + ' עריכות סקריפט לשעה נעה</b> ולעורך (תורת הסקריפטים של צרפת), בכל כלי: מקום שנוצר בשרביט, קו מתאר שהוחלף, שכפול, יישור, פישוט, סיבוב, שינוי גודל, על מקום אחד או על אצווה. היתרה מוצגת בלשונית זו, בחלון השרביט ובסרגל הכלים. שום הגדרה אינה מעלה אותה.</p><p>עריכה = מקום ששונה בין שתי שמירות, כפי ש-WME שומר: כמה צעדים על אותו מקום (מקשי החצים בסיבוב, שכפול והקטגוריות שלו) נספרים פעם אחת. עריכה מוזמנת כשהסקריפט כותב אותה ונספרת בשמירה; יציאה מהדף בלי לשמור מחזירה את ההזמנות; עריכה שבוטלה ב-Ctrl+Z נשארת מוזמנת עד סוף השעה שלה.</p>',
             hSrcT: 'מקורות ונתונים',
-            hSrcB: '<p><b>צילומים</b>: השרביט קורא את תצלום הלוויין ש-WME מציג (מסופק על ידי <bdi>Google</bdi> דרך WME), כולל שכבות הצילום הנוספות שהפעלתם ב-WME (<bdi>Pléiades</bdi>, <bdi>WorldView</bdi>…), זו על גבי זו כמו על המסך; האריחים שלהן מגיעים מ-<bdi>earthengine.googleapis.com</bdi>. בתוך העורך, בלחיצה שלכם, הוא קורא שוב את האריחים ש-WME הציג זה עתה — אותה כתובת, ללא עוגיות —, רק סביב הלחיצה ורק לצורך החישוב: דבר אינו נשמר לאחר כיבוי השרביט, ורק קו המתאר שאתם מאשרים נכנס למפה.</p><p><b>בדיקת גרסה</b>: בהפעלה, הסקריפט קורא את <code>version-min.json</code> ממאגר ה-<bdi>GitHub</bdi> שלו (<bdi>raw.githubusercontent.com</bdi>) — גרסה שנמשכה נעצרת, וגרסה שלא פורסמה או ששונתה פועלת תחת באנר אזהרה אדום; פעם ביום הוא קורא את הגרסה שפורסמה ב-<bdi>GreasyFork</bdi> (<bdi>update.greasyfork.org</bdi>). בקשות אלה אינן שולחות דבר מלבד הבקשה עצמה. כדי לחסוך את הבאנר הזה מהבודקים, שם המשתמש שלכם ב-WME מושווה לרשימה שלהם במחשב שלכם בלבד.</p><p>דבר אחר אינו יוצא מהדפדפן. קרדיטים: <bdi>WASD42</bdi>, הפיצול של <bdi>mapomatic</bdi> ו-<bdi>iD</bdi> (הסעיף הבא).</p>',
+            hSrcB: '<p><b>צילומים</b>: השרביט קורא את תצלום הלוויין ש-WME מציג (מסופק על ידי <bdi>Google</bdi> דרך WME), כולל שכבות הצילום הנוספות שהפעלתם ב-WME (<bdi>Pléiades</bdi>, <bdi>WorldView</bdi>…), זו על גבי זו כמו על המסך; האריחים שלהן מגיעים מ-<bdi>earthengine.googleapis.com</bdi>. בתוך העורך, בלחיצה שלכם, הוא קורא שוב את האריחים ש-WME הציג זה עתה — אותה כתובת, ללא עוגיות —, רק סביב הלחיצה ורק לצורך החישוב: דבר אינו נשמר לאחר כיבוי השרביט, ורק קו המתאר שאתם מאשרים נכנס למפה.</p><p><b>בדיקת גרסה</b>: בהפעלה, הסקריפט קורא את <code>version-min.json</code> ממאגר ה-<bdi>GitHub</bdi> שלו (<bdi>raw.githubusercontent.com</bdi>) — גרסה שנמשכה נעצרת, וגרסה שלא פורסמה או ששונתה פועלת תחת באנר אזהרה אדום; פעם ביום הוא קורא את הגרסה שפורסמה ב-<bdi>GreasyFork</bdi> (<bdi>update.greasyfork.org</bdi>). בקשות אלה אינן שולחות דבר מלבד הבקשה עצמה. כדי לחסוך את הבאנר הזה מהבודקים, שם המשתמש שלכם ב-WME מושווה לרשימה שלהם במחשב שלכם בלבד.</p><p><b>BD TOPO</b> (כבויה כברירת מחדל): אם תפעילו אותה, הסקריפט שולח את תחום המפה המוצג אל <b>data.geopf.fr</b> (IGN), ללא עוגיות, ומצייר את קווי המתאר שהתקבלו. דבר אינו מיובא. שורת המצב מציגה את תאריך העדכון של IGN לקווי המתאר המוצגים.</p><p>דבר אחר אינו יוצא מהדפדפן. קרדיטים: <bdi>WASD42</bdi>, הפיצול של <bdi>mapomatic</bdi> ו-<bdi>iD</bdi> (הסעיף הבא).</p>',
             remTitle: 'האחריות על העריכות נשארת שלכם',
             remBody: '<p><bdi>WME MagicWand</bdi> <b>מציע</b>: הוא לעולם אינו שומר דבר בעצמו.</p><p>כל קו מתאר, שכפול או שינוי צורה מגיע ל\u2011WME כעריכה ממתינה. בדקו אותה על המפה, ואז שמרו אותה או בטלו אותה ב\u2011WME.</p><p>מה שאתם שומרים הוא העריכה שלכם, כאילו עשיתם אותה ביד.</p>',
             remNote: 'תזכורת זו מוצגת פעם אחת בכל דפדפן; אפשר לראות אותה שוב מלשונית הסקריפט.',
@@ -1627,8 +1635,8 @@
     };
 
     // Seul « br » distingue le portugais brésilien ; d'anciens navigateurs rendent encore « iw »
-    // pour l'hébreu. La locale se lit dans I18n de WME, puis sur la page : jamais par W, retiré
-    // le 24/11/2026.
+    // pour l'hébreu. La locale se lit dans I18n de WME, puis sur la page : jamais par W, en cours
+    // de retrait.
     const detectLang = () => {
         try {
             const l = String((pw.I18n && pw.I18n.locale) || document.documentElement.lang || navigator.language || 'en').toLowerCase();
@@ -3241,7 +3249,7 @@
 
     function getBdTopo(type, bbox) {
         const url = 'https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=' + type +
-            '&outputFormat=application/json&count=' + BDTOPO_MAX + '&PROPERTYNAME=geometrie' +
+            '&outputFormat=application/json&count=' + BDTOPO_MAX + '&PROPERTYNAME=geometrie,date_creation,date_modification' +
             '&BBOX=' + [bbox[1], bbox[0], bbox[3], bbox[2]].map(v => v.toFixed(6)).join(',') + ',urn:ogc:def:crs:EPSG::4326';
         return new Promise((ok, ko) => {
             if (typeof GM_xmlhttpRequest !== 'function') { ko(new Error('GM_xmlhttpRequest')); return; }
@@ -3257,6 +3265,11 @@
                 },
                 onerror: () => ko(new Error('réseau')), ontimeout: () => ko(new Error('délai')) });
         });
+    }
+
+    // AAAA-MM-JJ → date courte dans la langue de l'interface.
+    function dateBdTopo(d) {
+        try { return new Date(d + 'T12:00:00Z').toLocaleDateString(_lang, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }); } catch (e) { return d; }
     }
 
     function etatBdTopo(texte) { const e = document.getElementById('wmw-bdtopo-etat'); if (e) e.textContent = texte || ''; }
@@ -3298,10 +3311,16 @@
         if (gen !== bdtopoGeneration) return;
         await poserCalquesBdTopo();
         await viderBdTopo();
-        let n = 0, trop = false;
+        let n = 0, trop = false, dmax = '';
         for (let i = 0; i < BDTOPO_THEMES.length; i++) {
             const th = BDTOPO_THEMES[i];
             if (lots[i].length >= BDTOPO_MAX) trop = true;
+            // Date de mise à jour IGN : la plus récente des objets affichés (modification, sinon création).
+            lots[i].forEach(f => {
+                const p = (f && f.properties) || {};
+                const d = String(p.date_modification || p.date_creation || '').slice(0, 10);
+                if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d > dmax) dmax = d;
+            });
             const feats = [];
             lots[i].forEach((f, k) => anneauxBdTopo(f && f.geometry).forEach((a, m) => {
                 feats.push({ type: 'Feature', id: 'wmw-bdt-' + th.cle + '-' + k + '-' + m, geometry: { type: 'LineString', coordinates: a }, properties: {} });
@@ -3309,7 +3328,7 @@
             if (feats.length) await ajouterSansValidation(calqueBdTopo(th.cle), feats);
             n += feats.length;
         }
-        etatBdTopo(t('bdtopoEtat').replace('{n}', String(n)) + (trop ? ' — ' + t('bdtopoTrop') : ''));
+        etatBdTopo(t('bdtopoEtat').replace('{n}', String(n)) + (dmax ? ' — ' + t('bdtopoMaj').replace('{d}', dateBdTopo(dmax)) : '') + (trop ? ' — ' + t('bdtopoTrop') : ''));
     }
 
     async function poserCalques() {
@@ -5354,7 +5373,7 @@ html:is([data-wme-studio-theme="dark"],[data-wme-studio-theme="black"]) #${BAR_I
         }
         const retenir = v => { try { localStorage.setItem(MAJ_KEY, JSON.stringify({ t: Date.now(), v })); } catch (e) { } };
         GM_xmlhttpRequest({
-            method: 'GET', url: URL_MAJ, timeout: 10000, nocache: true,
+            method: 'GET', url: URL_MAJ, timeout: 10000, nocache: true, anonymous: true,
             onload: r => {
                 if (r.status < 200 || r.status >= 300) { retenir(null); return; }
                 const m = (r.responseText || '').match(/^\/\/\s*@version\s+(\S+)/m);
@@ -5710,7 +5729,7 @@ html:is([data-wme-studio-theme="dark"],[data-wme-studio-theme="black"]) #${BAR_I
     const lireVersionMin = () => new Promise(res => {
         setTimeout(() => res(null), 7000);
         try {
-            GM_xmlhttpRequest({ method: 'GET', url: VM_URL + '?t=' + Date.now(), timeout: 6000,
+            GM_xmlhttpRequest({ method: 'GET', url: VM_URL + '?t=' + Date.now(), timeout: 6000, anonymous: true,
                 onload: r => { try { res(r.status === 200 ? JSON.parse(r.responseText) : null); } catch (e) { res(null); } },
                 onerror: () => res(null), ontimeout: () => res(null) });
         } catch (e) { res(null); }
